@@ -4,7 +4,8 @@ Un thermo-hygromètre Xiaomi LYWSD03MMC virtuel, pour essayer un programme qui u
 `xiaomi_ble` sans en avoir un vrai.
 
 - **Température**, **Humidité**, **Pile** : ce que le thermomètre mesure et annonce en Bluetooth.
-- Son nom est `ATC_` suivi de la fin de son adresse. Deux thermomètres ont des noms différents.
+- **Nom** : `ATC_` suivi de la fin de son adresse. C'est le nom que le programme affiche : avec deux
+  thermomètres, il dit lequel on règle.
 
 Il annonce ses mesures toutes les 2,5 secondes, comme le vrai : un changement peut mettre quelques
 secondes à arriver dans le programme.

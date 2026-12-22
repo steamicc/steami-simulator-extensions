@@ -57,6 +57,8 @@ function demarrer({ radio, panneau }) {
   const curseur = { type: 'curseur', action: () => mesurerDans(REGLAGE_MS) };
   const pourcent = { min: 0, max: 100, unite: '%' };
   panneau.decrire([
+    // Celui que le programme affiche : avec deux thermomètres, il dit lequel on règle.
+    { type: 'valeur', id: 'nom', nom: 'Nom', valeur: nom },
     {
       ...curseur,
       id: 'temperature',

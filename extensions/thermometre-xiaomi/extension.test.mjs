@@ -40,8 +40,8 @@ function poser(t, adresse) {
     return annoncer(donnees, options);
   };
   extension.demarrer(api);
-  const { annonces, agir } = api.essai;
-  return { annonces, reglages, agir, derniere: () => lire(annonces.at(-1)) };
+  const { annonces, agir, controle } = api.essai;
+  return { annonces, reglages, agir, controle, derniere: () => lire(annonces.at(-1)) };
 }
 
 test('l’annonce, octet par octet', () => {
@@ -75,8 +75,8 @@ test('les valeurs extrêmes, et une température sous zéro', () => {
   }
 });
 
-test('dès son arrivée, il annonce son adresse, ses mesures et son nom', (t) => {
-  const { annonces, reglages, derniere } = poser(t, 'c0:01:02:0a:bc:de');
+test('dès son arrivée, il annonce son adresse, ses mesures et son nom, que le panneau montre', (t) => {
+  const { annonces, reglages, derniere, controle } = poser(t, 'c0:01:02:0a:bc:de');
   assert.equal(annonces.length, 1);
   const { mac, temperature, humidite, pile } = derniere();
   assert.deepEqual([mac, temperature, humidite, pile], ['c0:01:02:0a:bc:de', 21, 50, 90]);
@@ -84,6 +84,7 @@ test('dès son arrivée, il annonce son adresse, ses mesures et son nom', (t) =>
   assert.equal(intervalle, 2500);
   assert.deepEqual([...reponse.subarray(0, 2)], [11, 0x09]);
   assert.equal(new TextDecoder().decode(reponse.subarray(2)), 'ATC_0ABCDE');
+  assert.equal(controle('nom').valeur, 'ATC_0ABCDE');
 });
 
 test('un curseur déplacé donne une seule mesure, quand il s’arrête', async (t) => {
