@@ -3,5 +3,10 @@
     "id": "carte-radio",
     "nom": "Carte radio",
     "utile": { "classes": ["Radio"] }
+  },
+  {
+    "id": "thermometre-xiaomi",
+    "nom": "Thermomètre Xiaomi",
+    "utile": { "modules": ["xiaomi_ble"] }
   }
 ]

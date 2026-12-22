@@ -5,9 +5,10 @@ Des appareils virtuels pour le simulateur de l'éditeur MicroPython de la carte 
 utilise la radio ou le Bluetooth, et parlent avec lui comme le ferait un vrai appareil posé à côté
 de la carte.
 
-| Appareil                                        | Pour                                                         |
-| ----------------------------------------------- | ------------------------------------------------------------ |
-| [Carte radio](extensions/carte-radio/README.md) | un programme qui utilise `steami.Radio`, sans deuxième carte |
+| Appareil                                                      | Pour                                                                   |
+| ------------------------------------------------------------- | ---------------------------------------------------------------------- |
+| [Carte radio](extensions/carte-radio/README.md)               | un programme qui utilise `steami.Radio`, sans deuxième carte           |
+| [Thermomètre Xiaomi](extensions/thermometre-xiaomi/README.md) | un programme qui utilise le module `xiaomi_ble`, sans vrai thermomètre |
 
 ## Écrire son extension
 
