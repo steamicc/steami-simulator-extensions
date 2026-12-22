@@ -15,12 +15,12 @@ règle la température.
 ## S'en servir
 
 - **Température** : ce que la station annonce à la carte.
-- **Écouter la carte** : la station écoute pendant 2 secondes, puis affiche la réponse.
+- Sous le curseur, la station affiche le dernier texte annoncé par la carte.
 
 ## Pour écrire le programme
 
 - La station s'appelle `STATION` et annonce un nombre entier, en °C.
-- La carte répond par `1` s'il gèle, `0` sinon.
+- La carte répond par un texte court, avec `radio.advertise("CARTE", …)`.
 
 Écrit à partir du
 [modèle d'extension STeaMi](https://github.com/steamicc/steami-simulator-extensions/tree/main/modele),

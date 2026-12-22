@@ -13,8 +13,8 @@ de la carte.
 
 ## Écrire son extension
 
-**Commencer par le tutoriel : [Créer une extension](docs/creer-une-extension.md).** En 15 minutes
-environ, il construit une station météo, puis la donne aux élèves. Il suffit de connaître un peu
+**Commencer par le tutoriel : [Créer une extension](docs/creer-une-extension.md).** En une dizaine
+de minutes, il construit une station météo, puis la donne aux élèves. Il suffit de connaître un peu
 Python.
 
 - [modele/](modele) : la station du tutoriel, à copier et à changer ;

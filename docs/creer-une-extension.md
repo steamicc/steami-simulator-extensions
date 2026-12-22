@@ -5,11 +5,11 @@ météo, une balise de musée, un capteur de porte. L'élève règle l'appareil,
 l'entend par radio. C'est un seul fichier, écrit en JavaScript, que l'élève ajoute en collant une
 adresse.
 
-![À gauche, le programme et ce qu'il affiche ; à droite, la station météo, avec son curseur et son bouton](images/station.webp)
+![À gauche, le programme et ce qu'il affiche ; à droite, la station météo, avec son curseur et la réponse de la carte](images/station.webp)
 
-Ce tutoriel construit cette station météo en 15 minutes environ. Il suffit de connaître un peu
+Ce tutoriel construit cette station météo en une dizaine de minutes. Il suffit de connaître un peu
 Python : le JavaScript est à copier. Si un message rouge apparaît, voir
-[Quand il y a une erreur](#5-quand-il-y-a-une-erreur).
+[Quand il y a une erreur](#4-quand-il-y-a-une-erreur).
 
 **Une extension n'est pas toujours utile.** Regarder d'abord :
 
@@ -23,7 +23,8 @@ Python : le JavaScript est à copier. Si un message rouge apparaît, voir
 
 ## 1. Un premier appareil
 
-Ouvrir <https://python.steami.cc>, choisir « Simulateur », puis remplacer le programme par celui-ci :
+Ouvrir <https://python.steami.cc>, choisir « Simulateur », remplacer le programme par celui-ci, puis
+cliquer sur « Essayer » :
 
 ```python
 from time import sleep_ms
@@ -38,8 +39,8 @@ while True:
     sleep_ms(500)
 ```
 
-Ce programme demande sans arrêt le nombre annoncé par un appareil nommé `STATION`. Comme il utilise la
-radio, le bloc « Appareils voisins » apparaît sous la carte.
+Ce programme demande sans arrêt la valeur annoncée par un appareil nommé `STATION`. Il affiche `None` :
+cet appareil n'existe pas encore. Le laisser tourner.
 
 Sur l'ordinateur, créer un fichier `extension.mjs` avec un éditeur de texte simple (le Bloc-notes
 convient), et y coller :
@@ -48,8 +49,9 @@ convient), et y coller :
 export default {
   interface: 1,
   nom: 'Station météo',
-  demarrer({ panneau }) {
+  demarrer({ radio, panneau }) {
     panneau.decrire([{ type: 'ligne', id: 'etat', texte: 'Il fait 20 °C.' }]);
+    radio.annoncerValeur('STATION', 20);
   },
 };
 ```
@@ -57,67 +59,30 @@ export default {
 Avec le Bloc-notes, choisir le type « Tous les fichiers » à l'enregistrement. Sinon, le fichier
 s'appelle `extension.mjs.txt`.
 
-Dans « Appareils voisins », choisir « + Ajouter », puis « Ouvrir un fichier… », et ouvrir ce fichier.
+Dans l'éditeur, sous la carte, le bloc « Appareils voisins » apparaît pour un programme qui utilise la
+radio. Y choisir « + Ajouter », puis « Ouvrir un fichier… », et ouvrir ce fichier.
 
 ![Le menu « + Ajouter », avec « Ouvrir un fichier… » en dernier](images/menu.webp)
 
-**Résultat :** « Station météo » apparaît, avec la phrase « Il fait 20 °C. ».
+**Résultat :** « Station météo » apparaît, et le programme affiche `20`.
 
-`nom` est le nom affiché. `demarrer` est appelée quand l'appareil est ajouté, et `panneau.decrire`
-donne la liste de ce que l'élève voit.
+- `nom` est le nom affiché dans l'éditeur.
+- `demarrer` est appelée quand l'appareil est ajouté.
+- `panneau.decrire` donne la liste de ce que l'élève voit.
+- `radio.annoncerValeur` annonce un nom et une valeur : un nombre entier ou un texte court. Le même
+  programme entendrait une vraie carte qui exécute `radio.advertise("STATION", 20)`.
 
-## 2. Parler à la carte
+## 2. Ajouter un curseur
 
-Cliquer sur « Essayer » : le programme affiche `None`, car la station ne dit encore rien. Laisser le
-programme tourner, et remplacer tout le contenu du fichier par :
-
-```js
-export default {
-  interface: 1,
-  nom: 'Station météo',
-  demarrer({ radio, panneau }) {
-    const nom = new TextEncoder().encode('STATION');
-
-    function annoncer(temperature) {
-      radio.annoncer(Uint8Array.of(nom.length + 1, 0x09, ...nom, 2, 0xff, temperature));
-    }
-
-    panneau.decrire([{ type: 'ligne', id: 'etat', texte: 'Il fait 20 °C.' }]);
-    annoncer(20);
-  },
-};
-```
-
-Enregistrer, puis cliquer sur « Recharger » à côté de la station. Firefox et Safari redemandent le
-fichier.
-
-**Résultat :** le programme affiche `20`.
-
-La ligne `radio.annoncer(…)` est à copier telle quelle. Une annonce radio est une suite d'octets
-(des nombres de 0 à 255), rangés ici en deux blocs. Chaque bloc commence par sa longueur, puis son
-type :
-
-| Longueur         | Type                | Contenu                   |
-| ---------------- | ------------------- | ------------------------- |
-| `nom.length + 1` | `0x09` : un nom     | `...nom` : les lettres    |
-| `2`              | `0xff` : une donnée | `temperature` : un nombre |
-
-Le nombre est un entier, de -128 à 127. C'est la forme que lit `radio.value()` : le même programme
-entendrait une vraie carte qui exécute `radio.advertise("STATION", 20)`.
-
-## 3. Ajouter un curseur
-
-Remplacer le contenu du fichier, puis « Recharger » :
+Remplacer tout le contenu du fichier par :
 
 ```js
 export default {
   interface: 1,
   nom: 'Station météo',
   demarrer({ radio, panneau }) {
-    const nom = new TextEncoder().encode('STATION');
-
     function annoncer(temperature) {
-      radio.annoncer(Uint8Array.of(nom.length + 1, 0x09, ...nom, 2, 0xff, temperature));
+      radio.annoncerValeur('STATION', temperature);
     }
 
     panneau.decrire([
@@ -137,14 +102,16 @@ export default {
 };
 ```
 
+Enregistrer, puis cliquer sur « Recharger » à côté de la station. Firefox et Safari redemandent le
+fichier.
+
 **Résultat :** déplacer le curseur change le nombre affiché par le programme.
 
 `action` est la fonction appelée à chaque changement ; elle reçoit la valeur du curseur.
 
-## 4. Écouter la carte
+## 3. Afficher la réponse de la carte
 
-La carte va maintenant répondre : `1` s'il gèle, `0` sinon. Cliquer sur « Arrêter », et remplacer le
-programme par :
+La carte va maintenant répondre par un texte. Remplacer le programme, puis cliquer sur « Essayer » :
 
 ```python
 from time import sleep_ms
@@ -156,16 +123,13 @@ radio.listen()
 
 while True:
     temperature = radio.value("STATION")
-    if temperature is None:
-        print("Station non entendue")
-    else:
-        gel = 1 if temperature <= 0 else 0
-        print(temperature, "°C, gel :", gel)
-        radio.advertise("CARTE", gel, size=1)
+    print(temperature)
+    if temperature is not None:
+        radio.advertise("CARTE", "Gel !" if temperature <= 0 else "Pas de gel")
     sleep_ms(500)
 ```
 
-Côté station, il faut un bouton et une ligne de texte. Remplacer le contenu du fichier, puis
+Côté station, il faut une ligne de texte, et écouter. Remplacer le contenu du fichier, puis
 « Recharger » :
 
 ```js
@@ -173,30 +137,8 @@ export default {
   interface: 1,
   nom: 'Station météo',
   demarrer({ radio, panneau }) {
-    const nom = new TextEncoder().encode('STATION');
-    let ecoute = false;
-
-    function annoncer() {
-      if (ecoute) return;
-      const temperature = panneau.lire('temperature');
-      radio.annoncer(Uint8Array.of(nom.length + 1, 0x09, ...nom, 2, 0xff, temperature));
-    }
-
-    async function ecouter() {
-      if (ecoute) return;
-      ecoute = true;
-      let reponse = 'Aucune réponse de la carte.';
-      panneau.changer('reponse', { texte: 'Écoute…' });
-      await radio.arreterAnnonce();
-      await radio.scanner(({ adresse, donnees }) => {
-        if (adresse !== radio.adresseCarte) return;
-        reponse = donnees.at(-1) === 1 ? 'La carte signale du gel.' : 'La carte : pas de gel.';
-      });
-      await new Promise((suite) => setTimeout(suite, 2000));
-      await radio.arreterScan();
-      ecoute = false;
-      panneau.changer('reponse', { texte: reponse });
-      annoncer();
+    function annoncer(temperature) {
+      radio.annoncerValeur('STATION', temperature);
     }
 
     panneau.decrire([
@@ -210,30 +152,28 @@ export default {
         unite: '°C',
         action: annoncer,
       },
-      { type: 'bouton', id: 'ecouter', nom: 'Écouter la carte', action: ecouter },
-      { type: 'ligne', id: 'reponse', texte: '' },
+      { type: 'ligne', id: 'reponse', texte: 'La carte ne dit rien.' },
     ]);
-    annoncer();
+    annoncer(20);
+
+    radio.ecouterValeurs(({ valeur, deLaCarte }) => {
+      if (deLaCarte) panneau.changer('reponse', { texte: `La carte dit : ${valeur}` });
+    });
   },
 };
 ```
 
-Cliquer sur « Essayer », régler la température à -5 °C, attendre que le programme affiche `gel : 1`,
-puis cliquer sur « Écouter la carte ».
+**Résultat :** la station affiche « La carte dit : Pas de gel ». À 0 °C ou moins, elle affiche
+« La carte dit : Gel ! », au bout d'une à deux secondes.
 
-**Résultat :** après 2 secondes, la station affiche « La carte signale du gel. ».
+- `radio.ecouterValeurs` appelle la fonction donnée quand une valeur nouvelle est entendue.
+- `deLaCarte` vaut `true` pour la carte de l'élève : les autres voisins sont ignorés.
+- `panneau.changer` modifie un contrôle, désigné par son `id`.
 
-- La radio ne peut pas annoncer et écouter en même temps. `ecouter` arrête donc l'annonce, écoute
-  2 secondes, puis annonce de nouveau.
-- `await` attend la fin d'une action avant de passer à la suivante. Il ne s'écrit que dans une
-  fonction `async`.
-- `radio.adresseCarte` est l'adresse de la carte de l'élève : les autres appareils sont ignorés.
-- `donnees.at(-1)` est le dernier octet de l'annonce, donc le nombre envoyé par la carte.
-- `panneau.lire` donne la valeur d'un contrôle, et `panneau.changer` le modifie.
+## 4. Quand il y a une erreur
 
-## 5. Quand il y a une erreur
-
-En provoquer une : écrire `radio.anoncer` au lieu de `radio.annoncer`, enregistrer, « Recharger ».
+En provoquer une : écrire `radio.anoncerValeur` au lieu de `radio.annoncerValeur`, enregistrer, puis
+« Recharger ».
 
 ![« Extension arrêtée : son code a une erreur. », puis le numéro de la ligne et le message](images/erreur.webp)
 
@@ -241,7 +181,7 @@ La station s'arrête, et le message donne le numéro de la ligne à corriger. Le
 continue. Corriger, enregistrer, puis « Recharger » : la station repart. (« Relancer » redémarre
 l'extension sans relire le fichier.)
 
-## 6. La donner aux élèves
+## 5. La donner aux élèves
 
 Il faut un dépôt **public** : un dossier en ligne, que tout le monde peut lire. Tout se fait dans le
 navigateur, avec un compte.
@@ -277,7 +217,8 @@ peut donner l'ancienne version pendant 5 minutes.
   son programme et un `README.md` à compléter.
 - **Tous les contrôles et toutes les fonctions** : [l'interface d'une extension](interface.md).
 - **Lire d'autres extensions**, de la plus simple à la plus longue :
-  [thermomètre Xiaomi](../extensions/thermometre-xiaomi/extension.mjs) (des nombres à virgule),
+  [thermomètre Xiaomi](../extensions/thermometre-xiaomi/extension.mjs) (le format d'un vrai
+  appareil, octet par octet),
   [carte radio](../extensions/carte-radio/extension.mjs) (des messages),
   [téléphone](../extensions/telephone/extension.mjs) (une connexion).
 - **Se connecter** à une carte qui propose un service Bluetooth :

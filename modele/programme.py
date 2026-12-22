@@ -9,11 +9,8 @@ radio.listen()
 while True:
     # Le nom annoncé par l'extension. None : rien n'est entendu.
     temperature = radio.value("STATION")
-    if temperature is None:
-        print("Station non entendue")
-    else:
-        gel = 1 if temperature <= 0 else 0
-        print(temperature, "°C, gel :", gel)
-        # La réponse à la station : 1 ou 0, dans un octet.
-        radio.advertise("CARTE", gel, size=1)
+    print(temperature)
+    if temperature is not None:
+        # La réponse à la station : un texte court.
+        radio.advertise("CARTE", "Gel !" if temperature <= 0 else "Pas de gel")
     sleep_ms(500)

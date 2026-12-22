@@ -28,22 +28,6 @@ async function demarrer(code) {
   return api;
 }
 
-// Ce que radio.value('STATION') de la bibliothèque steami lit : le nom (bloc 0x09), puis un entier
-// signé d'un octet (bloc 0xff).
-function valeur(annonce) {
-  const octets = Buffer.from(annonce);
-  const nom = octets.subarray(2, 1 + octets[0]);
-  assert.equal(octets[1], 0x09);
-  assert.equal(nom.toString(), 'STATION');
-  const reste = octets.subarray(1 + octets[0]);
-  assert.deepEqual([...reste.subarray(0, 2)], [2, 0xff]);
-  assert.equal(reste.length, 3);
-  return reste.readInt8(2);
-}
-
-// L'annonce de radio.advertise('CARTE', n, size=1).
-const carte = (n) => Uint8Array.of(6, 0x09, ...Buffer.from('CARTE'), 2, 0xff, n);
-
 const sansCommentaires = (code) =>
   code
     .split('\n')
@@ -51,69 +35,57 @@ const sansCommentaires = (code) =>
     .filter((ligne) => ligne.trim() !== '')
     .join('\n');
 
-test('le tutoriel a quatre étapes et deux programmes', () => {
-  assert.equal(ETAPES.length, 4);
+const STATION = (valeur) => ({ nom: 'STATION', valeur });
+
+test('le tutoriel a trois étapes et deux programmes', () => {
+  assert.equal(ETAPES.length, 3);
   assert.equal(PROGRAMMES.length, 2);
 });
 
-test('étape 1 : une phrase dans le panneau, rien à la radio', async () => {
+test('étape 1 : une phrase dans le panneau, et la station annonce 20', async () => {
   const { essai } = await demarrer(ETAPES[0]);
   assert.equal(essai.controle('etat').texte, 'Il fait 20 °C.');
-  assert.equal(essai.annonces.length, 0);
-});
-
-test('étape 2 : la station annonce 20', async () => {
-  const { essai } = await demarrer(ETAPES[1]);
-  assert.deepEqual(essai.annonces.map(valeur), [20]);
-});
-
-test('étape 3 : le curseur change l’annonce, sous zéro aussi', async () => {
-  const { essai } = await demarrer(ETAPES[2]);
-  await essai.agir('temperature', 21);
-  await essai.agir('temperature', -10);
-  assert.deepEqual(essai.annonces.map(valeur), [20, 21, -10]);
+  assert.deepEqual(essai.valeurs, [STATION(20)]);
 });
 
 for (const [nom, code] of [
-  ['étape 4', ETAPES[3]],
+  ['étape 2', ETAPES[1]],
+  ['étape 3', ETAPES[2]],
   ['modele/', lire('modele/extension.mjs')],
 ]) {
-  test(`${nom} : la station écoute la carte, puis annonce de nouveau`, async (t) => {
-    t.mock.timers.enable({ apis: ['setTimeout'] });
+  test(`${nom} : le curseur change la valeur annoncée, sous zéro aussi`, async () => {
+    const { essai } = await demarrer(code);
+    await essai.agir('temperature', 21);
+    await essai.agir('temperature', -10);
+    assert.deepEqual(essai.valeurs, [STATION(20), STATION(21), STATION(-10)]);
+  });
+}
+
+for (const [nom, code] of [
+  ['étape 3', ETAPES[2]],
+  ['modele/', lire('modele/extension.mjs')],
+]) {
+  test(`${nom} : la station affiche la réponse de la carte, pas celle d’une autre`, async () => {
     const { essai } = await demarrer(code);
     const texteDe = () => essai.controle('reponse').texte;
-    const ecouter = async (...entendues) => {
-      const fin = essai.agir('ecouter');
-      // Un second appui, et le curseur pendant l'écoute : la station ne s'arrête pas.
-      await essai.agir('ecouter');
-      await essai.agir('temperature', -5);
-      assert.equal(texteDe(), 'Écoute…');
-      const avant = essai.annonces.length;
-      for (const entendue of entendues) essai.entendre(...entendue);
-      await new Promise(setImmediate);
-      t.mock.timers.tick(2000);
-      await fin;
-      assert.equal(essai.annonces.length, avant + 1);
-      assert.equal(valeur(essai.annonces.at(-1)), -5);
-      return texteDe();
-    };
-    assert.equal(await ecouter(), 'Aucune réponse de la carte.');
-    const autre = { adresse: 'c0:ff:ff:ff:ff:ff' };
-    assert.equal(await ecouter([carte(1), autre]), 'Aucune réponse de la carte.');
-    assert.equal(await ecouter([carte(1)], [carte(0), autre]), 'La carte signale du gel.');
-    assert.equal(await ecouter([carte(0)]), 'La carte : pas de gel.');
+    essai.entendreValeur('AUTRE', 'Bonjour', { adresse: 'c0:ff:ff:ff:ff:ff' });
+    assert.equal(texteDe(), 'La carte ne dit rien.');
+    essai.entendreValeur('CARTE', 'Pas de gel');
+    assert.equal(texteDe(), 'La carte dit : Pas de gel');
+    essai.entendreValeur('CARTE', 'Gel !');
+    assert.equal(texteDe(), 'La carte dit : Gel !');
   });
 }
 
 test('modele/ est la fin du tutoriel, avec des commentaires', () => {
-  assert.equal(sansCommentaires(lire('modele/extension.mjs')), sansCommentaires(ETAPES[3]));
+  assert.equal(sansCommentaires(lire('modele/extension.mjs')), sansCommentaires(ETAPES[2]));
   assert.equal(sansCommentaires(lire('modele/programme.py')), sansCommentaires(PROGRAMMES[1]));
   assert.ok(existsSync(new URL('modele/README.md', RACINE)));
   assert.doesNotMatch(lire('modele/extension.mjs'), /^\s*import\b/m);
 });
 
-test('l’erreur de l’étape 5 est possible, et les liens du tutoriel existent', () => {
-  assert.ok(ETAPES[3].includes('radio.annoncer('));
+test('l’erreur de l’étape 4 est possible, et les liens du tutoriel existent', () => {
+  assert.ok(ETAPES[2].includes('radio.annoncerValeur('));
   for (const [, lien] of texte.matchAll(/\]\((?!https:)([^)#]+)/g)) {
     assert.ok(existsSync(new URL(lien, TUTORIEL)), lien);
   }
