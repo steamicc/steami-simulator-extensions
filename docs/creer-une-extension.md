@@ -59,8 +59,8 @@ export default {
 Avec le Bloc-notes, choisir le type « Tous les fichiers » à l'enregistrement. Sinon, le fichier
 s'appelle `extension.mjs.txt`.
 
-Dans l'éditeur, sous la carte, le bloc « Appareils voisins » apparaît pour un programme qui utilise la
-radio. Y choisir « + Ajouter », puis « Ouvrir un fichier… », et ouvrir ce fichier.
+Dans l'éditeur, sous la carte, l'onglet « Voisins » apparaît pour un programme qui utilise la radio. Y
+choisir « + Ajouter », puis « Ouvrir un fichier… », et ouvrir ce fichier.
 
 ![Le menu « + Ajouter », avec « Ouvrir un fichier… » en dernier](images/menu.webp)
 
@@ -203,8 +203,8 @@ navigateur, avec un compte.
 Le fichier doit s'appeler exactement `extension.mjs`. L'adresse à donner est celle de la page du
 dépôt, par exemple `https://github.com/compte/station-meteo`.
 
-**L'élève** ouvre un programme qui utilise la radio, choisit « + Ajouter », puis « Ajouter par une
-adresse… », et colle l'adresse. L'extension reste ensuite dans son menu.
+**L'élève** ouvre un programme qui utilise la radio, choisit « + Ajouter » dans l'onglet « Voisins »,
+puis « Ajouter par une adresse… », et colle l'adresse. L'extension reste ensuite dans son menu.
 
 ![Le champ « Adresse du dépôt de l'extension », rempli](images/adresse.webp)
 
