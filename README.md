@@ -9,6 +9,7 @@ de la carte.
 | ------------------------------------------------------------- | ---------------------------------------------------------------------- |
 | [Carte radio](extensions/carte-radio/README.md)               | un programme qui utilise `steami.Radio`, sans deuxième carte           |
 | [Thermomètre Xiaomi](extensions/thermometre-xiaomi/README.md) | un programme qui utilise le module `xiaomi_ble`, sans vrai thermomètre |
+| [Téléphone](extensions/telephone/README.md)                   | un programme qui attend une connexion Bluetooth, sans vrai téléphone   |
 
 ## Écrire son extension
 
@@ -52,8 +53,8 @@ Pour essayer ce dépôt dans une copie locale de
 ### Ajouter un appareil
 
 1. Créer `extensions/<id>/` avec `extension.mjs`, au moins un essai et un `README.md`.
-2. L'inscrire dans `catalogue.json` : `id`, `nom`, et `utile` (les classes de `steami` ou les modules
-   qui font dire au menu « utile pour ce programme »), comme dans l'extension.
+2. L'inscrire dans `catalogue.json` : `id`, `nom`, et `utile` (les classes de `steami`, les modules ou
+   les fonctions qui font dire au menu « utile pour ce programme »), comme dans l'extension.
 3. Ajouter son nom aux scopes de `commitlint.config.js`.
 
 ### Publier

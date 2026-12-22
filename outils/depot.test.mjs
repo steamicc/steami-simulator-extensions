@@ -36,10 +36,12 @@ for (const { id, nom, utile = {} } of CATALOGUE) {
   });
 }
 
-test('la fausse api et la documentation ont tout ce que dit interface.json', () => {
+test('la fausse api et la documentation ont tout ce que dit interface.json', async () => {
   const api = creerFausseApi();
+  api.essai.poserCarte({});
+  api.lien = await api.radio.connecter(api.radio.adresseCarte);
   const doc = lire('docs/interface.md');
-  for (const partie of ['radio', 'panneau', 'programme']) {
+  for (const partie of ['radio', 'panneau', 'programme', 'lien']) {
     assert.deepEqual(Object.keys(api[partie]).sort(), INTERFACE[partie], partie);
     for (const nom of INTERFACE[partie]) assert.ok(doc.includes(`${partie}.${nom}`), nom);
   }

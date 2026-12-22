@@ -9,8 +9,14 @@
 //   await api.essai.agir('temperature', 21);      // l'élève déplace le curseur
 //   api.essai.annonces.at(-1);                    // ce que l'appareil a annoncé
 //   api.essai.controle('temperature').valeur;     // ce que le panneau montre
+//
+//   const carte = api.essai.poserCarte({           // une carte où l'extension peut se connecter
+//     '181a': { '2a6e': { lire: true, suivre: true, valeur: Uint8Array.of(1) } } });
+//   carte.changer('181a', '2a6e', Uint8Array.of(2));   // sa valeur change
+//   carte.partir();                               // son programme s'arrête
 
 const DONNEES_MAX = 31;
+const ECRITURE_MAX = 253;
 
 let suivante = 1;
 function nouvelleAdresse() {
@@ -38,7 +44,7 @@ function octetsDe(donnees, nom) {
   return donnees.slice();
 }
 
-const VALEURS = { champ: '', nombre: 0, curseur: 0, groupe: false };
+const VALEURS = { champ: '', choix: '', nombre: 0, curseur: 0, groupe: false };
 
 // adresseCarte : celle de la carte de l'onglet. air : creerAir(), pour plusieurs appareils.
 export function creerFausseApi({
@@ -49,6 +55,7 @@ export function creerFausseApi({
   const controles = new Map();
   const annonces = [];
   const suivis = new Map();
+  const cartes = new Map(); // adresse -> une carte de poserCarte()
   let emission = null;
   let surAnnonce = null;
 
@@ -68,14 +75,85 @@ export function creerFausseApi({
     for (const { contenu, options, ...champs } of liste) {
       if (champs.id !== undefined) {
         if (controles.has(champs.id)) throw new Error(`deux contrôles « ${champs.id} »`);
-        const c = { valeur: VALEURS[champs.type], erreur: null, ...champs };
+        const c = { valeur: VALEURS[champs.type], erreur: null, visible: true, ...champs };
         if (champs.type === 'groupe') c.valeur = champs.ouvert ?? false;
         if (champs.type === 'journal') c.messages = [];
+        if (champs.type === 'choix') choisir(c);
         controles.set(champs.id, c);
       }
       inscrire(contenu ?? options ?? []);
     }
   }
+  // Rien n'est choisi quand la valeur n'est pas dans la liste.
+  function choisir(c) {
+    c.liste ??= [];
+    if (!c.liste.some(({ valeur }) => valeur === c.valeur)) c.valeur = '';
+  }
+
+  // Ce que donne radio.connecter().
+  function creerLien(de, carte) {
+    let ouvert = true;
+    let surDepart = null;
+    const abonnes = new Map(); // caractéristique -> fn
+    carte.liens.add({
+      prevenir: (c) => abonnes.get(c)?.(c.valeur.slice()),
+      partir() {
+        if (!ouvert) return;
+        ouvert = false;
+        surDepart?.();
+      },
+    });
+    function caracteristique(service, uuid, droit, refus) {
+      if (!ouvert) throw new Error('La connexion est terminée.');
+      const c = carte.trouver(service, uuid);
+      if (!c[droit]) throw new Error(`La caractéristique ${uuid} ${refus}`);
+      return c;
+    }
+    return {
+      adresse: de,
+      services: carte.services.map(({ uuid, caracteristiques }) => ({
+        uuid,
+        caracteristiques: caracteristiques.map((c) => ({
+          uuid: c.uuid,
+          lire: Boolean(c.lire),
+          ecrire: Boolean(c.ecrire),
+          ecrireSansReponse: Boolean(c.ecrireSansReponse),
+          suivre: Boolean(c.suivre),
+        })),
+      })),
+      async lire(service, uuid) {
+        return caracteristique(service, uuid, 'lire', 'ne se lit pas.').valeur.slice();
+      },
+      async ecrire(service, uuid, octets, { reponse } = {}) {
+        if (!(octets instanceof Uint8Array)) {
+          throw new TypeError('lien.ecrire : un Uint8Array est attendu');
+        }
+        if (octets.length > ECRITURE_MAX) {
+          throw new Error(`Trop long : ${octets.length} octets, ${ECRITURE_MAX} au plus.`);
+        }
+        const avec = reponse ?? Boolean(carte.trouver(service, uuid).ecrire);
+        const droit = avec ? 'ecrire' : 'ecrireSansReponse';
+        caracteristique(service, uuid, droit, 'ne s’écrit pas.').valeur = octets.slice();
+        carte.ecrits.push({ service, caracteristique: uuid, octets: octets.slice() });
+      },
+      async suivre(service, uuid, fn) {
+        if (typeof fn !== 'function') {
+          throw new TypeError('lien.suivre : une fonction est attendue');
+        }
+        const refus = 'n’annonce pas ses changements : la lire.';
+        abonnes.set(caracteristique(service, uuid, 'suivre', refus), fn);
+      },
+      surDepart(fn) {
+        surDepart = fn;
+        if (!ouvert) queueMicrotask(fn);
+      },
+      async fermer() {
+        surDepart = null;
+        ouvert = false;
+      },
+    };
+  }
+
   function taire() {
     clearInterval(emission);
     emission = null;
@@ -93,7 +171,7 @@ export function creerFausseApi({
           throw new Error('La radio écoute : appeler arreterScan() avant annoncer().');
         taire();
         annonces.push(octets);
-        const annonce = { adresse, donnees: octets, rssi: -75, reponse: false };
+        const annonce = { adresse, donnees: octets, rssi: -75, reponse: false, connectable: false };
         const envoyer = () => air.diffuser(poste, annonce);
         emission = setInterval(envoyer, Math.max(20, intervalle));
         emission.unref();
@@ -110,6 +188,12 @@ export function creerFausseApi({
       async arreterScan() {
         surAnnonce = null;
       },
+      async connecter(de) {
+        surAnnonce = null;
+        const carte = cartes.get(de);
+        if (!carte) throw new Error('Pas de réponse de l’autre appareil.');
+        return creerLien(de, carte);
+      },
     },
     panneau: {
       decrire(liste) {
@@ -117,7 +201,8 @@ export function creerFausseApi({
         inscrire(liste);
       },
       changer(id, champs) {
-        Object.assign(controle(id), champs);
+        const c = Object.assign(controle(id), champs);
+        if (c.type === 'choix') choisir(c);
       },
       lire: (id) => controle(id).valeur,
       ajouter(id, message) {
@@ -140,6 +225,7 @@ export function creerFausseApi({
       // reste, avec l'erreur, quand l'action renvoie une phrase.
       async agir(id, valeur) {
         const c = controle(id);
+        if (!c.visible) throw new Error(`le contrôle « ${id} » est caché`);
         if (c.type !== 'bouton') c.valeur = valeur;
         c.erreur = (await c.action?.(valeur)) ?? null;
         if (c.type === 'champ' && c.bouton && c.erreur === null) c.valeur = '';
@@ -148,8 +234,50 @@ export function creerFausseApi({
       // l'exécution peut dire avec quelle valeur.
       donnerAppel: (nom, valeur) => suivis.get(nom)?.(valeur),
       // Une autre carte annonce ces octets, une fois.
-      entendre: (donnees, { adresse: de = adresseCarte, rssi = -75, reponse = false } = {}) =>
-        poste.entendre({ adresse: de, donnees, rssi, reponse }),
+      entendre: (
+        donnees,
+        { adresse: de = adresseCarte, rssi = -75, reponse = false, connectable = false } = {},
+      ) => poste.entendre({ adresse: de, donnees, rssi, reponse, connectable }),
+      // Une carte qui accepte une connexion. services : { uuid: { uuid: { lire, ecrire,
+      // ecrireSansReponse, suivre, valeur } } }. Elle reste muette : voir entendre().
+      poserCarte(services, { adresse: de = adresseCarte } = {}) {
+        const carte = {
+          liens: new Set(),
+          ecrits: [],
+          services: Object.entries(services).map(([uuid, siennes]) => ({
+            uuid,
+            caracteristiques: Object.entries(siennes).map(([sien, champs]) => ({
+              ...{ uuid: sien, valeur: new Uint8Array(0) },
+              ...champs,
+            })),
+          })),
+          trouver(service, uuid) {
+            const s = carte.services.filter((x) => x.uuid === service.toLowerCase());
+            if (s.length === 0) throw new Error(`L’autre appareil n’a pas de service ${service}.`);
+            const c = s
+              .flatMap((x) => x.caracteristiques)
+              .find((x) => x.uuid === uuid.toLowerCase());
+            if (c) return c;
+            throw new Error(
+              `L’autre appareil n’a pas de caractéristique ${uuid} dans le service ${service}.`,
+            );
+          },
+        };
+        cartes.set(de, carte);
+        return {
+          // [{ service, caracteristique, octets }] : ce que l'extension a écrit.
+          ecrits: carte.ecrits,
+          changer(service, uuid, octets) {
+            const c = carte.trouver(service, uuid);
+            c.valeur = octets;
+            for (const lien of carte.liens) lien.prevenir(c);
+          },
+          partir() {
+            cartes.delete(de);
+            for (const lien of carte.liens) lien.partir();
+          },
+        };
+      },
       fermer: taire,
     },
   };
