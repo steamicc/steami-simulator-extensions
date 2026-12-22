@@ -4,14 +4,14 @@ Pour une première extension, commencer par le tutoriel :
 [Créer une extension](creer-une-extension.md).
 
 Une extension est un module JavaScript, dans un seul fichier. La plus petite, un thermomètre qui
-annonce sa température en Bluetooth :
+annonce sa température par radio :
 
 ```js
 export default {
   interface: 1,
   nom: 'Thermomètre',
   demarrer({ radio, panneau }) {
-    const annoncer = (t) => radio.annoncer(Uint8Array.of(2, 0xff, t));
+    const annoncer = (t) => radio.annoncerValeur('THERMO', t);
     panneau.decrire([
       {
         type: 'curseur',
@@ -149,12 +149,63 @@ panneau.ajouter('messages', { envoye: true, texte: 'Salut' });
 
 Les textes s'affichent tels quels : du HTML n'est pas interprété.
 
-## La radio
+## Des valeurs par radio
+
+Un nom et une valeur, comme `radio.advertise()` et `radio.value()` de `steami.Radio` dans le
+programme de la carte. C'est le plus simple, et cela suffit à la plupart des appareils.
+
+**`radio.annoncerValeur(nom, valeur)`** annonce une valeur, jusqu'à la suivante ou jusqu'à
+**`radio.arreterAnnonce()`**. Le programme la lit avec `radio.value("STATION")`.
+
+```js
+radio.annoncerValeur('STATION', 21);
+radio.annoncerValeur('STATION', 'pluie');
+```
+
+- Un **nombre** est arrondi à l'entier, de -32768 à 32767. Pour des dixièmes, annoncer dix fois la
+  valeur (`t * 10`) et diviser par 10 dans le programme.
+- Un **texte** est court : 26 octets au plus avec le nom. Une lettre accentuée en prend 2. Avec un
+  nombre, le nom a 25 octets au plus.
+- Une valeur qui ne convient pas est une erreur, qui arrête l'extension. Pour un texte écrit par
+  l'élève, l'attraper et la montrer :
+
+```js
+const envoyer = (texte) => {
+  try {
+    radio.annoncerValeur('STATION', texte);
+  } catch (erreur) {
+    return erreur.message;
+  }
+};
+```
+
+**`radio.ecouterValeurs(fn)`** appelle `fn` quand une carte ou un appareil annonce une valeur, jusqu'à
+**`radio.arreterScan()`**.
+
+```js
+radio.ecouterValeurs(({ nom, valeur, rssi, deLaCarte }) => {
+  if (deLaCarte) panneau.changer('lue', { valeur });
+});
+```
+
+- `deLaCarte` vaut `true` pour la carte simulée de l'onglet, `false` pour les autres.
+- `valeur` est un nombre ou un texte, ou `null` quand il n'y a qu'un nom.
+- `rssi` est la force du signal, en dBm : elle baisse avec la distance.
+- `fn` est appelée la première fois, puis quand `nom`, `valeur` ou `rssi` change. Un appareil muet
+  pendant 3 secondes est ensuite traité comme un nouveau.
+
+Les deux vont ensemble, sans rien arrêter : la radio annonce et écoute à tour de rôle. Une valeur
+peut donc mettre presque une seconde à arriver.
+
+## Des octets par radio
+
+Pour imiter un appareil qui a son propre format, comme le thermomètre Xiaomi.
 
 L'appareil a sa propre radio Bluetooth. Comme sur la carte, elle ne peut pas annoncer et écouter en
-même temps : arrêter l'un avant de commencer l'autre. Les données sont des `Uint8Array`, les
-adresses des textes comme `'c0:01:02:03:04:05'`. Chaque fonction renvoie une promesse, qui échoue
-si la radio refuse ; il n'est pas obligatoire de l'attendre.
+même temps : avec `annoncer` et `scanner`, arrêter l'un avant de commencer l'autre. Arrêter aussi les
+valeurs avant de passer aux octets, et l'inverse. Les données sont des `Uint8Array`, les adresses
+des textes comme `'c0:01:02:03:04:05'`. `annoncer`, `scanner` et les deux fonctions d'arrêt renvoient
+une promesse, qui échoue si la radio refuse ; il n'est pas obligatoire de l'attendre.
 
 **`radio.annoncer(donnees, options)`** annonce 31 octets au plus, en boucle, jusqu'à la suivante ou
 jusqu'à **`radio.arreterAnnonce()`**. `intervalle` est en millisecondes (100 par défaut, 20 au
@@ -211,7 +262,7 @@ bits avec des tirets. Les valeurs sont des `Uint8Array`.
 
 `connecter` abandonne après 10 secondes, ou le `delai` donné en millisecondes :
 `radio.connecter(adresse, { delai: 3000 })`. Elle arrête aussi l'écoute commencée par
-`radio.scanner`. Un appareil a 4 connexions au plus, une par adresse.
+`radio.scanner` ; celle de `radio.ecouterValeurs` reprend ensuite. Un appareil a 4 connexions au plus, une par adresse.
 
 Une demande peut échouer : le message de l'erreur est une phrase, qui peut être montrée à l'élève.
 Une erreur que l'extension n'attrape pas l'arrête, sauf quand l'autre appareil est parti :
@@ -259,8 +310,11 @@ l'élève, le programme et les autres cartes.
 const api = creerFausseApi();
 extension.demarrer(api);
 await api.essai.agir('t', 25);
-assert.deepEqual([...api.essai.annonces.at(-1)], [2, 0xff, 25]);
+assert.deepEqual(api.essai.valeurs.at(-1), { nom: 'THERMO', valeur: 25 });
 ```
+
+`api.essai.entendreValeur('CARTE', 1)` joue la carte qui annonce une valeur, et
+`api.essai.annonces` donne les octets annoncés.
 
 `api.essai.poserCarte` ajoute une carte où se connecter :
 
