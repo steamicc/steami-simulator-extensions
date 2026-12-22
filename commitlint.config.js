@@ -14,6 +14,7 @@ module.exports = {
       [
         // The devices of extensions/.
         'radio',
+        'telephone',
         'xiaomi',
         // Areas of the repository.
         'ci',

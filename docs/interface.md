@@ -27,9 +27,9 @@ export default {
 
 - `interface` : la version de cette page, `1`.
 - `nom` : celui de l'appareil dans l'éditeur, 40 caractères au plus.
-- `utile`, facultatif : `{ modules: ['bluetooth'], classes: ['Radio'] }`. Le menu place l'extension
-  en premier pour un programme qui importe un de ces modules, ou qui utilise une de ces classes de
-  `steami`.
+- `utile`, facultatif : `{ modules: ['bluetooth'], classes: ['Radio'], fonctions: ['gap_scan'] }`.
+  Le menu place l'extension en premier pour un programme qui importe un de ces modules, utilise une
+  de ces classes de `steami` ou appelle une de ces fonctions.
 - `demarrer({ radio, panneau, programme })` : appelée une fois, quand l'appareil est ajouté.
 
 ## Le dépôt d'une extension
@@ -79,6 +79,18 @@ panneau.decrire([
   // Avec un bouton, action est appelée à l'envoi, puis le champ se vide.
   { type: 'champ', id: 'message', nom: 'Message', bouton: 'Envoyer', action: (texte) => {} },
   { type: 'bouton', id: 'alerte', nom: 'Alerte', action: () => {} },
+  // Un choix dans une liste, 50 au plus. Sans valeur, rien n'est choisi : ''.
+  {
+    type: 'choix',
+    id: 'lieu',
+    nom: 'Lieu',
+    liste: [
+      { valeur: 'dehors', nom: 'Dehors' },
+      { valeur: 'dedans', nom: 'Dans la salle' },
+    ],
+    valeur: 'dedans',
+    action: (valeur) => {},
+  },
   // Une valeur affichée, une ligne de texte, une liste de messages (les 50 derniers).
   { type: 'valeur', id: 'lue', nom: 'Température lue', valeur: 21, unite: '°C' },
   { type: 'ligne', id: 'etat', texte: 'En attente' },
@@ -103,6 +115,19 @@ d'écran) et `options` (des contrôles placés sous lui, qui précisent ce qui e
 ```js
 panneau.changer('lue', { valeur: 22 });
 panneau.changer('plus', { valeur: true }); // déplié
+```
+
+Avec `visible: false`, un contrôle est caché ; il garde sa valeur. C'est possible dès `decrire`.
+
+```js
+panneau.changer('alerte', { visible: false });
+```
+
+La `liste` d'un choix peut changer à tout moment. Ce que l'élève a choisi reste choisi, tant que
+c'est encore dans la liste.
+
+```js
+panneau.changer('lieu', { liste: [{ valeur: 'dedans', nom: 'Dans la salle' }] });
 ```
 
 **`panneau.lire(id)`** donne la valeur d'un contrôle : ce que l'élève a réglé ou écrit en dernier.
@@ -139,6 +164,7 @@ await radio.arreterAnnonce();
 
 **`radio.scanner(fn)`** appelle `fn` pour chaque annonce entendue, jusqu'à **`radio.arreterScan()`**.
 Avec `{ reponses: true }`, les réponses au scan arrivent aussi, avec `reponse` à `true`.
+`connectable` dit si l'appareil qui annonce accepte une connexion.
 
 ```js
 radio.scanner(({ adresse, donnees, rssi, reponse }) => console.log(adresse, rssi, donnees));
@@ -154,7 +180,47 @@ radio.scanner(({ adresse }) => {
 });
 ```
 
-Se connecter à un appareil Bluetooth n'est pas encore possible.
+## Se connecter
+
+Un programme peut proposer des services Bluetooth, comme `communication/ble-temperature` des
+exemples. **`radio.connecter(adresse)`** s'y connecte, et donne un `lien`. Une carte n'accepte une
+connexion que pendant qu'elle annonce.
+
+```js
+const lien = await radio.connecter(radio.adresseCarte);
+const octets = await lien.lire('181a', '2a6e'); // le service, puis la caractéristique
+await lien.suivre('181a', '2a6e', (octets) => console.log(octets));
+```
+
+Les services et les caractéristiques se désignent par leur UUID, un texte : `'181a'`, ou les 128
+bits avec des tirets. Les valeurs sont des `Uint8Array`.
+
+- **`lien.lire(service, caracteristique)`** donne la valeur.
+- **`lien.ecrire(service, caracteristique, octets)`** l'écrit, 253 octets au plus.
+  `{ reponse: false }`, en plus, écrit sans attendre de réponse, si la caractéristique le permet.
+- **`lien.suivre(service, caracteristique, fn)`** appelle `fn(octets)` à chaque changement annoncé.
+- **`lien.services`** dit ce que l'autre appareil propose :
+  `[{ uuid: '181a', caracteristiques: [{ uuid: '2a6e', lire, ecrire, ecrireSansReponse, suivre }] }]`,
+  où les quatre derniers valent `true` ou `false`. **`lien.adresse`** est son adresse.
+- **`lien.surDepart(fn)`** appelle `fn` une fois, quand l'autre appareil est parti : son programme
+  s'est arrêté, ou son onglet est fermé.
+- **`lien.fermer()`** termine la connexion. `surDepart` n'est alors pas appelée.
+
+`connecter` abandonne après 10 secondes, ou le `delai` donné en millisecondes :
+`radio.connecter(adresse, { delai: 3000 })`. Elle arrête aussi l'écoute commencée par
+`radio.scanner`. Un appareil a 4 connexions au plus, une par adresse.
+
+Une demande peut échouer : le message de l'erreur est une phrase, qui peut être montrée à l'élève.
+Une erreur que l'extension n'attrape pas l'arrête, sauf quand l'autre appareil est parti :
+`surDepart` suffit alors.
+
+```js
+try {
+  await lien.ecrire('181a', '2a6e', Uint8Array.of(1));
+} catch (erreur) {
+  panneau.changer('etat', { texte: erreur.message });
+}
+```
 
 ## Le programme
 
@@ -175,7 +241,8 @@ programme.suivreAppel('set_group', (n) => {
   console du navigateur).
 - Ni la page, ni Internet, ni `import` : tout est dans le fichier.
 - 256 Ko au plus pour le fichier, 40 contrôles, 100 messages par seconde en moyenne vers l'éditeur
-  (`changer`, `ajouter`, `annoncer`…).
+  (`changer`, `ajouter`, `annoncer`…). Une carte peut envoyer plus vite que cela : ne pas
+  appeler `ajouter` ou `changer` à chaque valeur suivie, mais quelques fois par seconde.
 - Une extension qui a une erreur, ou qui ne répond plus pendant quelques secondes (une boucle sans
   fin), est arrêtée. Sa ligne dans l'éditeur donne le message et le numéro de la ligne, avec un
   bouton « Relancer ».
@@ -190,4 +257,16 @@ const api = creerFausseApi();
 extension.demarrer(api);
 await api.essai.agir('t', 25);
 assert.deepEqual([...api.essai.annonces.at(-1)], [2, 0xff, 25]);
+```
+
+`api.essai.poserCarte` ajoute une carte où se connecter :
+
+```js
+const carte = api.essai.poserCarte({
+  '181a': { '2a6e': { lire: true, suivre: true, valeur: Uint8Array.of(1) } },
+});
+const lien = await api.radio.connecter(api.radio.adresseCarte);
+await lien.suivre('181a', '2a6e', (octets) => console.log(octets));
+carte.changer('181a', '2a6e', Uint8Array.of(2)); // fn reçoit [2]
+carte.partir(); // surDepart est appelée
 ```

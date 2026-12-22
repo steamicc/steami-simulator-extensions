@@ -8,5 +8,10 @@
     "id": "thermometre-xiaomi",
     "nom": "Thermomètre Xiaomi",
     "utile": { "modules": ["xiaomi_ble"] }
+  },
+  {
+    "id": "telephone",
+    "nom": "Téléphone",
+    "utile": { "fonctions": ["register_services", "gatts_register_services"] }
   }
 ]

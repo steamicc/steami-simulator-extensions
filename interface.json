@@ -6,10 +6,22 @@
     "annoncer",
     "arreterAnnonce",
     "arreterScan",
+    "connecter",
     "nom",
     "scanner"
   ],
   "panneau": ["ajouter", "changer", "decrire", "lire"],
   "programme": ["suivreAppel"],
-  "controles": ["bouton", "champ", "curseur", "groupe", "journal", "ligne", "nombre", "valeur"]
+  "lien": ["adresse", "ecrire", "fermer", "lire", "services", "suivre", "surDepart"],
+  "controles": [
+    "bouton",
+    "champ",
+    "choix",
+    "curseur",
+    "groupe",
+    "journal",
+    "ligne",
+    "nombre",
+    "valeur"
+  ]
 }
