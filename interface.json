@@ -1,0 +1,15 @@
+{
+  "version": 1,
+  "radio": [
+    "adresse",
+    "adresseCarte",
+    "annoncer",
+    "arreterAnnonce",
+    "arreterScan",
+    "nom",
+    "scanner"
+  ],
+  "panneau": ["ajouter", "changer", "decrire", "lire"],
+  "programme": ["suivreAppel"],
+  "controles": ["bouton", "champ", "curseur", "groupe", "journal", "ligne", "nombre", "valeur"]
+}

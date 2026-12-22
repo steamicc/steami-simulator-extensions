@@ -1,2 +1,68 @@
-# steami-simulator-extensions
-Virtual devices (extensions) for the simulator of the STeaMi MicroPython editor, https://python.steami.cc
+# Extensions du simulateur STeaMi
+
+Des appareils virtuels pour le simulateur de l'éditeur MicroPython de la carte STeaMi,
+<https://python.steami.cc>. Ils apparaissent dans le bloc « Appareils voisins » d'un programme qui
+utilise la radio ou le Bluetooth, et parlent avec lui comme le ferait un vrai appareil posé à côté
+de la carte.
+
+| Appareil                                        | Pour                                                         |
+| ----------------------------------------------- | ------------------------------------------------------------ |
+| [Carte radio](extensions/carte-radio/README.md) | un programme qui utilise `steami.Radio`, sans deuxième carte |
+
+## Écrire son extension
+
+Une extension tient dans **un seul fichier JavaScript**, `extension.mjs`, sans rien à installer ni à
+compiler. L'extension décrit son panneau (curseur, champ, bouton, liste de messages…) et l'éditeur
+le dessine. Tout ce qu'elle peut utiliser est dans [docs/interface.md](docs/interface.md).
+
+Il n'est pas nécessaire de passer par ce dépôt :
+
+- pendant l'écriture : « + Ajouter », puis « Ouvrir un fichier… » dans l'éditeur ; « Recharger »
+  relit le fichier après une modification ;
+- pour la donner aux élèves : un dépôt public à soi, avec `extension.mjs` à la racine, sur GitHub,
+  GitLab, la forge des communs numériques éducatifs (forge.apps.education.fr) ou Codeberg. L'élève
+  choisit « + Ajouter », puis « Ajouter par une adresse… », et colle l'adresse du dépôt.
+
+Une extension s'exécute à part, sans accès à la page, aux projets de l'élève ni à Internet.
+
+## Ce dépôt
+
+```
+catalogue.json                    les appareils que l'éditeur propose à tous
+interface.json                    ce qu'une extension peut utiliser, vérifié aussi par l'éditeur
+extensions/<id>/extension.mjs     l'extension
+extensions/<id>/*.test.mjs        ses essais
+extensions/<id>/README.md         à quoi elle sert
+outils/fausse-api.mjs             le simulateur sans l'éditeur, pour les essais
+docs/interface.md                 le guide des auteurs
+```
+
+```bash
+npm ci
+npm test                 # les essais, avec node:test
+npm run lint
+npm run format
+```
+
+Pour essayer ce dépôt dans une copie locale de
+[l'éditeur](https://github.com/steamicc/micropython-steami-editor) :
+`EXTENSIONS_LOCALES=<ce dossier> npm run dev -w apps/editor`.
+
+### Ajouter un appareil
+
+1. Créer `extensions/<id>/` avec `extension.mjs`, au moins un essai et un `README.md`.
+2. L'inscrire dans `catalogue.json` : `id`, `nom`, et `utile` (les classes de `steami` ou les modules
+   qui font dire au menu « utile pour ce programme »), comme dans l'extension.
+3. Ajouter son nom aux scopes de `commitlint.config.js`.
+
+### Publier
+
+Les commits et les titres de PR sont en anglais, au format Conventional Commits :
+`feat(radio): Add the radio board.`. À chaque fusion sur `main`, semantic-release calcule la version
+et prépare une release en brouillon ; `archive.yml` y attache
+`steami-simulator-extensions-vX.Y.Z.zip` et sa somme de contrôle, puis la publie. L'éditeur épingle
+cette archive (version et sha256) et un robot suit les releases.
+
+## Licence
+
+[GPL-3.0-or-later](LICENSE)
