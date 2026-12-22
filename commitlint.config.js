@@ -22,9 +22,11 @@ module.exports = {
         'docs',
         'hooks',
         'interface',
+        'modele',
         'readme',
         'scripts',
         'tests',
+        'tutoriel',
       ],
     ],
     // The types of the pull request title check (scripts/check-pr-title.sh).

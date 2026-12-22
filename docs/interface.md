@@ -1,5 +1,8 @@
 # L'interface d'une extension
 
+Pour une première extension, commencer par le tutoriel :
+[Créer une extension](creer-une-extension.md).
+
 Une extension est un module JavaScript, dans un seul fichier. La plus petite, un thermomètre qui
 annonce sa température en Bluetooth :
 

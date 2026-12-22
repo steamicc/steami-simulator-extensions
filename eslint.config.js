@@ -10,7 +10,7 @@ module.exports = [
   {
     // What an extension may use: the language, and what a closed worker has. Neither the page
     // nor the network.
-    files: ['extensions/*/extension.mjs'],
+    files: ['extensions/*/extension.mjs', 'modele/extension.mjs'],
     languageOptions: {
       globals: {
         ...Object.fromEntries(Object.keys(globals.node).map((nom) => [nom, 'off'])),

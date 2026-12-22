@@ -13,19 +13,16 @@ de la carte.
 
 ## Écrire son extension
 
+**Commencer par le tutoriel : [Créer une extension](docs/creer-une-extension.md).** En 15 minutes
+environ, il construit une station météo, puis la donne aux élèves. Il suffit de connaître un peu
+Python.
+
+- [modele/](modele) : la station du tutoriel, à copier et à changer ;
+- [docs/interface.md](docs/interface.md) : tout ce qu'une extension peut utiliser.
+
 Une extension tient dans **un seul fichier JavaScript**, `extension.mjs`, sans rien à installer ni à
-compiler. L'extension décrit son panneau (curseur, champ, bouton, liste de messages…) et l'éditeur
-le dessine. Tout ce qu'elle peut utiliser est dans [docs/interface.md](docs/interface.md).
-
-Il n'est pas nécessaire de passer par ce dépôt :
-
-- pendant l'écriture : « + Ajouter », puis « Ouvrir un fichier… » dans l'éditeur ; « Recharger »
-  relit le fichier après une modification ;
-- pour la donner aux élèves : un dépôt public à soi, avec `extension.mjs` à la racine, sur GitHub,
-  GitLab, la forge des communs numériques éducatifs (forge.apps.education.fr) ou Codeberg. L'élève
-  choisit « + Ajouter », puis « Ajouter par une adresse… », et colle l'adresse du dépôt.
-
-Une extension s'exécute à part, sans accès à la page, aux projets de l'élève ni à Internet.
+compiler. Elle vit dans le dépôt de son auteur : il n'est pas nécessaire de passer par celui-ci. Elle
+s'exécute à part, sans accès à la page, aux projets de l'élève ni à Internet.
 
 ## Ce dépôt
 
@@ -36,7 +33,9 @@ extensions/<id>/extension.mjs     l'extension
 extensions/<id>/*.test.mjs        ses essais
 extensions/<id>/README.md         à quoi elle sert
 outils/fausse-api.mjs             le simulateur sans l'éditeur, pour les essais
-docs/interface.md                 le guide des auteurs
+modele/                           une extension à copier, hors du catalogue
+docs/creer-une-extension.md       le tutoriel
+docs/interface.md                 la référence
 ```
 
 ```bash
