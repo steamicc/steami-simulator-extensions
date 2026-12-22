@@ -4,9 +4,11 @@
     "adresse",
     "adresseCarte",
     "annoncer",
+    "annoncerValeur",
     "arreterAnnonce",
     "arreterScan",
     "connecter",
+    "ecouterValeurs",
     "nom",
     "scanner"
   ],
@@ -23,5 +25,32 @@
     "ligne",
     "nombre",
     "valeur"
+  ],
+  "valeurs": [
+    { "nom": "STATION", "valeur": 20, "octets": "080953544154494f4e03ff1400" },
+    { "nom": "STATION", "valeur": 0, "octets": "080953544154494f4e03ff0000" },
+    { "nom": "STATION", "valeur": -5, "octets": "080953544154494f4e03fffbff" },
+    { "nom": "S", "valeur": 32767, "octets": "02095303ffff7f" },
+    { "nom": "S", "valeur": -32768, "octets": "02095303ff0080" },
+    { "nom": "S", "valeur": 21.5, "octets": "02095303ff1600" },
+    { "nom": "S", "valeur": 22.5, "octets": "02095303ff1600" },
+    { "nom": "S", "valeur": -0.4, "octets": "02095303ff0000" },
+    { "nom": "S", "valeur": -2.5, "octets": "02095303fffeff" },
+    { "nom": "PORTE", "valeur": true, "octets": "0609504f52544503ff0100" },
+    { "nom": "Météo", "valeur": "gelé", "octets": "08094dc3a974c3a96f07ff0267656cc3a9" },
+    { "nom": "S", "valeur": "é", "octets": "02095304ff02c3a9" },
+    { "nom": "S", "valeur": "a", "octets": "02095304ff026100" },
+    { "nom": "S", "valeur": "", "octets": "02095304ff020000" },
+    { "nom": "S", "valeur": "7", "octets": "02095304ff023700" },
+    {
+      "nom": "NNNNNNNNNNNNNNNNNNNNNNNNN",
+      "valeur": 1,
+      "octets": "1a094e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e03ff0100"
+    },
+    {
+      "nom": "S",
+      "valeur": "xxxxxxxxxxxxxxxxxxxxxxxxx",
+      "octets": "0209531bff0278787878787878787878787878787878787878787878787878"
+    }
   ]
 }

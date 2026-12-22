@@ -8,6 +8,8 @@
 //   extension.demarrer(api);
 //   await api.essai.agir('temperature', 21);      // l'élève déplace le curseur
 //   api.essai.annonces.at(-1);                    // ce que l'appareil a annoncé
+//   api.essai.valeurs.at(-1);                     // la même, lue : { nom, valeur }
+//   api.essai.entendreValeur('CARTE', 1);         // la carte annonce une valeur
 //   api.essai.controle('temperature').valeur;     // ce que le panneau montre
 //
 //   const carte = api.essai.poserCarte({           // une carte où l'extension peut se connecter
@@ -44,6 +46,92 @@ function octetsDe(donnees, nom) {
   return donnees.slice();
 }
 
+// Un nom et une valeur dans une annonce, comme steami.Radio (lib/steami/README.md de
+// micropython-steami-lib) : le nom (0x09), puis la valeur (0xff), un entier de 2 octets ou un
+// texte. L'éditeur fait de même dans harnais.js ; les exemples de interface.json les comparent.
+const ENTETES = 4; // la longueur et le type des deux blocs
+const MARQUE_TEXTE = 0x02;
+const TYPES_NOM = [0x08, 0x09];
+const DONNEE = 0xff;
+
+function octetsDeValeur(valeur) {
+  if (typeof valeur === 'string') {
+    const texte = new TextEncoder().encode(valeur);
+    // Trois octets au moins : un ou deux seraient un nombre.
+    const octets = new Uint8Array(Math.max(3, texte.length + 1));
+    octets[0] = MARQUE_TEXTE;
+    octets.set(texte, 1);
+    return octets;
+  }
+  const nombre = typeof valeur === 'boolean' ? Number(valeur) : valeur;
+  if (typeof nombre !== 'number' || Number.isNaN(nombre)) {
+    throw new Error(`une valeur à annoncer est un nombre ou un texte, pas ${valeur}`);
+  }
+  // Comme round() en Python : un demi va au nombre pair.
+  const entier = Math.abs(nombre % 1) === 0.5 ? 2 * Math.round(nombre / 2) : Math.round(nombre);
+  if (entier < -32768 || entier > 32767) {
+    throw new Error(`${valeur} ne peut pas être annoncé : de -32768 à 32767.`);
+  }
+  return Uint8Array.of(entier & 0xff, (entier >> 8) & 0xff);
+}
+function trameDe(nom, valeur) {
+  if (typeof nom !== 'string' || nom === '') {
+    throw new Error('radio.annoncerValeur : donner un nom, puis une valeur');
+  }
+  const lettres = new TextEncoder().encode(nom);
+  const octets = octetsDeValeur(valeur);
+  if (ENTETES + lettres.length + octets.length > DONNEES_MAX) {
+    const texte = typeof valeur === 'string';
+    const place = DONNEES_MAX - ENTETES - (texte ? 1 : octets.length);
+    const pris = lettres.length + (texte ? octets.length - 1 : 0);
+    const quoi = texte ? 'le nom et le texte font' : 'le nom fait';
+    throw new Error(
+      `Trop long : ${quoi} ${pris} octets, ${place} au plus. Une lettre accentuée en prend 2.`,
+    );
+  }
+  const nomme = [lettres.length + 1, 0x09, ...lettres];
+  return Uint8Array.of(...nomme, octets.length + 1, DONNEE, ...octets);
+}
+
+function nomSeul(nom) {
+  const lettres = new TextEncoder().encode(nom);
+  return Uint8Array.of(lettres.length + 1, 0x09, ...lettres);
+}
+
+const texteDe = (octets) => {
+  try {
+    return new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(octets);
+  } catch {
+    return null;
+  }
+};
+function valeurDans(octets) {
+  if (!octets) return null;
+  if (octets.length === 1) return (octets[0] << 24) >> 24;
+  if (octets.length === 2) return ((octets[0] | (octets[1] << 8)) << 16) >> 16;
+  if (octets.length < 3 || octets[0] !== MARQUE_TEXTE) return null;
+  let fin = octets.length;
+  while (fin > 1 && octets[fin - 1] === 0) fin -= 1;
+  return texteDe(octets.subarray(1, fin));
+}
+// { nom, valeur } de toute annonce : nom vaut null sans nom, et valeur vaut null quand value() de
+// steami.Radio donne None.
+function lireTrame(trame) {
+  let nom = null;
+  let donnee = null;
+  for (let i = 0; i + 1 < trame.length && trame[i] > 0; i += 1 + trame[i]) {
+    const contenu = trame.subarray(i + 2, i + 1 + trame[i]);
+    if (TYPES_NOM.includes(trame[i + 1])) nom = texteDe(contenu);
+    else if (trame[i + 1] === DONNEE) donnee ??= contenu;
+  }
+  return { nom, valeur: valeurDans(donnee) };
+}
+
+const MELANGE =
+  'annoncerValeur() et ecouterValeurs() ne vont pas avec annoncer() et scanner() : arrêter les uns (arreterAnnonce(), arreterScan()) avant les autres.';
+// Un appareil muet plus longtemps est entendu comme un nouveau.
+const SILENCE_MS = 3000;
+
 const VALEURS = { champ: '', choix: '', nombre: 0, curseur: 0, groupe: false };
 
 // adresseCarte : celle de la carte de l'onglet. air : creerAir(), pour plusieurs appareils.
@@ -58,12 +146,27 @@ export function creerFausseApi({
   const cartes = new Map(); // adresse -> une carte de poserCarte()
   let emission = null;
   let surAnnonce = null;
+  // annoncerValeur() et ecouterValeurs(). L'éditeur les fait à tour de rôle ; ici, en même temps.
+  let trame = null;
+  let surValeur = null;
+  const entendus = new Map(); // adresse -> { dit, t } de sa dernière annonce
 
   const poste = {
     entendre(annonce) {
       surAnnonce?.(annonce);
+      if (surValeur) entendreValeur(annonce);
     },
   };
+  function entendreValeur({ adresse: de, donnees, rssi }) {
+    const { nom, valeur } = lireTrame(donnees);
+    if (nom === null) return;
+    const dit = JSON.stringify([nom, valeur, rssi]);
+    const avant = entendus.get(de);
+    const t = Date.now();
+    entendus.set(de, { dit, t });
+    if (avant?.dit === dit && t - avant.t <= SILENCE_MS) return;
+    surValeur({ nom, valeur, rssi, deLaCarte: de === adresseCarte });
+  }
   air.ajouter(poste);
 
   function controle(id) {
@@ -157,6 +260,23 @@ export function creerFausseApi({
   function taire() {
     clearInterval(emission);
     emission = null;
+    trame = null;
+  }
+  function emettre(octets, intervalle) {
+    taire();
+    annonces.push(octets);
+    const annonce = { adresse, donnees: octets, rssi: -75, reponse: false, connectable: false };
+    const envoyer = () => air.diffuser(poste, annonce);
+    emission = setInterval(envoyer, Math.max(20, intervalle));
+    emission.unref();
+    envoyer();
+  }
+  // Les valeurs ou les octets, pas les deux.
+  function verifierSansValeurs() {
+    if (trame || surValeur) throw new Error(MELANGE);
+  }
+  function verifierSansOctets() {
+    if ((emission && !trame) || surAnnonce) throw new Error(MELANGE);
   }
 
   return {
@@ -165,28 +285,40 @@ export function creerFausseApi({
       nom: `STeaMi-${adresse.replaceAll(':', '').slice(-4).toUpperCase()}`,
       adresseCarte,
       async annoncer(donnees, { intervalle = 100, reponse } = {}) {
+        verifierSansValeurs();
         const octets = octetsDe(donnees, 'donnees');
         if (reponse) octetsDe(reponse, 'reponse');
         if (surAnnonce)
           throw new Error('La radio écoute : appeler arreterScan() avant annoncer().');
-        taire();
-        annonces.push(octets);
-        const annonce = { adresse, donnees: octets, rssi: -75, reponse: false, connectable: false };
-        const envoyer = () => air.diffuser(poste, annonce);
-        emission = setInterval(envoyer, Math.max(20, intervalle));
-        emission.unref();
-        envoyer();
+        emettre(octets, intervalle);
+      },
+      annoncerValeur(nom, valeur) {
+        verifierSansOctets();
+        const nouvelle = trameDe(nom, valeur);
+        if (nouvelle.join() === trame?.join()) return;
+        emettre(nouvelle, 100);
+        trame = nouvelle;
       },
       async arreterAnnonce() {
         taire();
       },
       async scanner(fn) {
+        verifierSansValeurs();
         if (emission)
           throw new Error('La radio annonce : appeler arreterAnnonce() avant scanner().');
         surAnnonce = fn;
       },
+      ecouterValeurs(fn) {
+        if (typeof fn !== 'function') {
+          throw new TypeError('radio.ecouterValeurs : une fonction est attendue');
+        }
+        verifierSansOctets();
+        entendus.clear();
+        surValeur = fn;
+      },
       async arreterScan() {
         surAnnonce = null;
+        surValeur = null;
       },
       async connecter(de) {
         surAnnonce = null;
@@ -220,6 +352,10 @@ export function creerFausseApi({
     essai: {
       // Toutes les annonces faites, la dernière à la fin.
       annonces,
+      // Les mêmes, lues : [{ nom, valeur }].
+      get valeurs() {
+        return annonces.map(lireTrame);
+      },
       controle,
       // L'élève écrit, déplace ou appuie. Pour un champ avec un bouton, il l'envoie : le texte
       // reste, avec l'erreur, quand l'action renvoie une phrase.
@@ -238,6 +374,12 @@ export function creerFausseApi({
         donnees,
         { adresse: de = adresseCarte, rssi = -75, reponse = false, connectable = false } = {},
       ) => poste.entendre({ adresse: de, donnees, rssi, reponse, connectable }),
+      // La carte de l'onglet annonce ce nom et cette valeur, comme radio.advertise(nom, valeur).
+      // valeur null : le nom seul. adresse, facultatif : celle d'une autre carte.
+      entendreValeur: (nom, valeur, { adresse: de = adresseCarte, rssi = -75 } = {}) => {
+        const donnees = valeur === null ? nomSeul(nom) : trameDe(nom, valeur);
+        poste.entendre({ adresse: de, donnees, rssi, reponse: false, connectable: false });
+      },
       // Une carte qui accepte une connexion. services : { uuid: { uuid: { lire, ecrire,
       // ecrireSansReponse, suivre, valeur } } }. Elle reste muette : voir entendre().
       poserCarte(services, { adresse: de = adresseCarte } = {}) {
