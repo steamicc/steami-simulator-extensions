@@ -1,0 +1,7 @@
+[
+  {
+    "id": "carte-radio",
+    "nom": "Carte radio",
+    "utile": { "classes": ["Radio"] }
+  }
+]

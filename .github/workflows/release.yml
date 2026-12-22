@@ -1,0 +1,75 @@
+name: Release
+
+# On each push to main, semantic-release computes the next version from the
+# Conventional Commits and creates the tag vX.Y.Z with a DRAFT GitHub release
+# (releases are immutable here: no asset can be added once published).
+# Then archive.yml bundles the extensions, attaches
+# steami-simulator-extensions-vX.Y.Z.zip to the draft, checks it, and
+# publishes the release, then triggers the bot of the editor that pins the archive.
+# Nothing is pushed to main (no CHANGELOG commit).
+
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+# Two close merges must not compute the same version in parallel.
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  release:
+    name: Semantic Release
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      issues: write
+      pull-requests: write
+    outputs:
+      tag: ${{ steps.release.outputs.tag }}
+    steps:
+      - name: Generate token
+        id: generate_token
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        with:
+          client-id: ${{ secrets.RELEASE_APP_ID }}
+          private-key: ${{ secrets.RELEASE_APP_SECRET }}
+          owner: steamicc
+          repositories: steami-simulator-extensions
+          # Pushes the tag and creates the draft release.
+          permission-contents: write
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          token: ${{ steps.generate_token.outputs.token }}
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 26.15.0
+          cache: npm
+
+      - run: npm ci
+
+      # .releaserc.json writes "tag=vX.Y.Z" to $GITHUB_OUTPUT when a release
+      # is created; the output stays empty when no commit needs a release.
+      - name: Run semantic-release
+        id: release
+        env:
+          GITHUB_TOKEN: ${{ steps.generate_token.outputs.token }}
+        run: npx semantic-release
+
+  archive:
+    name: Archive
+    needs: release
+    if: ${{ needs.release.outputs.tag != '' }}
+    uses: ./.github/workflows/archive.yml
+    with:
+      tag: ${{ needs.release.outputs.tag }}
+      depuis_publication: true
+    secrets:
+      RELEASE_APP_ID: ${{ secrets.RELEASE_APP_ID }}
+      RELEASE_APP_SECRET: ${{ secrets.RELEASE_APP_SECRET }}

@@ -1,0 +1,249 @@
+name: Archive
+
+# Bundle the extensions (steami-simulator-extensions-<tag>.zip: catalogue.json,
+# interface.json, the extension.mjs of every extensions/<id>/ folder and the
+# licence, plus SHA256SUMS), attach it to the DRAFT release <tag>, check what
+# GitHub stored, then publish the release. The repository must enforce immutable
+# releases: once a release is published, no asset can be added, so the archive can
+# only be attached while the release is a draft. release.yml creates the draft and
+# calls this workflow.
+#
+# Manual run (retry of a failed attach or publication on a draft; main only):
+#   gh workflow run archive.yml -f tag=v0.1.0 [-f dry_run=true]
+# A release that is already published cannot be backfilled.
+#
+# The extensions and the script come from the tag. An archive already attached
+# and fully uploaded (state "uploaded") is never replaced; one left in another
+# state by an interrupted upload is deleted and uploaded again. The archive is
+# compared with the tree of the tag before any write (scripts/archive.mjs
+# verify), and again after the upload, on the asset downloaded back from the
+# draft, together with its state, size and SHA-256 digest: on a mismatch the
+# asset is deleted and the job fails, so the draft is not published. The zip is
+# always uploaded as a workflow artifact before any write; a manual run with
+# dry_run stops there.
+#
+# Downstream: once the release is published, the robot of the editor
+# (steamicc/micropython-steami-editor, suivre-extensions.yml) is run, which pins the
+# archive (version and sha256).
+on:
+  workflow_call:
+    inputs:
+      tag:
+        description: 'Release tag (vX.Y.Z)'
+        required: true
+        type: string
+      depuis_publication:
+        description: 'Set by release.yml (skips the main-only guard)'
+        required: false
+        type: boolean
+        default: false
+    secrets:
+      RELEASE_APP_ID:
+        required: true
+      RELEASE_APP_SECRET:
+        required: true
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Release tag (vX.Y.Z)'
+        required: true
+        type: string
+      dry_run:
+        description: 'Build the archive and upload it as a workflow artifact, write nothing'
+        required: false
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: archive-${{ inputs.tag }}
+  cancel-in-progress: false
+
+jobs:
+  archive:
+    name: Build, attach and publish the archive
+    runs-on: ubuntu-latest
+    env:
+      TAG: ${{ inputs.tag }}
+      REPO: ${{ github.repository }}
+
+    steps:
+      - name: Validate the tag and the ref
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          REF: ${{ github.ref }}
+          FROM_RELEASE: ${{ inputs.depuis_publication && 'true' || 'false' }}
+        run: |
+          set -euo pipefail
+          # Under workflow_call, event_name and ref are the caller's: the
+          # main-only guard applies to direct manual runs only.
+          if [ "$EVENT_NAME" = "workflow_dispatch" ] && [ "$FROM_RELEASE" != "true" ] && [ "$REF" != "refs/heads/main" ]; then
+            echo "::error::Run this workflow on main (got '$REF'): the workflow comes from the dispatched ref"
+            exit 1
+          fi
+          if ! [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error::Invalid tag '$TAG': expected vX.Y.Z"
+            exit 1
+          fi
+
+      # The App token is needed early: the default token cannot publish a
+      # release that other workflows will see.
+      - name: Generate token
+        id: generate_token
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        with:
+          client-id: ${{ secrets.RELEASE_APP_ID }}
+          private-key: ${{ secrets.RELEASE_APP_SECRET }}
+          owner: steamicc
+          repositories: steami-simulator-extensions
+          # Reads the draft, attaches the archive and publishes the release.
+          permission-contents: write
+
+      - name: Check that the release is a draft
+        env:
+          GH_TOKEN: ${{ steps.generate_token.outputs.token }}
+          DRY_RUN: ${{ inputs.dry_run && 'true' || 'false' }}
+        run: |
+          set -euo pipefail
+          if ! is_draft="$(gh release view "$TAG" -R "$REPO" --json isDraft --jq '.isDraft')"; then
+            echo "::error::Cannot read release ${TAG} in ${REPO} (missing release or no access)"
+            exit 1
+          fi
+          if [ "$is_draft" != "true" ] && [ "$DRY_RUN" != "true" ]; then
+            echo "::error::Release ${TAG} in ${REPO} is already published: releases are immutable, no asset can be added. Only a draft release can receive the archive."
+            exit 1
+          fi
+
+      - name: Checkout the tag
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.tag }}
+          persist-credentials: false
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 26.15.0
+          cache: npm
+
+      - run: npm ci --ignore-scripts
+
+      - name: Build the archive
+        run: node scripts/archive.mjs build --tag "$TAG" --out "steami-simulator-extensions-${TAG}.zip"
+
+      # The archive must match the tree of the tag before anything is written.
+      - name: Check the archive against the tree of the tag
+        run: node scripts/archive.mjs verify --zip "steami-simulator-extensions-${TAG}.zip"
+
+      - name: Upload the archive as a workflow artifact
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: steami-simulator-extensions-${{ inputs.tag }}
+          path: steami-simulator-extensions-${{ inputs.tag }}.zip
+          if-no-files-found: error
+
+      - name: Attach the archive to the release
+        if: ${{ !inputs.dry_run }}
+        env:
+          GH_TOKEN: ${{ steps.generate_token.outputs.token }}
+        run: |
+          set -euo pipefail
+          export ASSET="steami-simulator-extensions-${TAG}.zip"
+          # State of the archive already attached, empty if there is none.
+          # "uploaded" means complete; an interrupted upload leaves another
+          # state (e.g. "starter") and an unusable asset.
+          if ! state="$(gh release view "$TAG" -R "$REPO" --json assets --jq '.assets[] | select(.name == env.ASSET) | .state')"; then
+            echo "::error::Cannot read release ${TAG} in ${REPO} (missing release or no access)"
+            exit 1
+          fi
+          if [ "$state" = "uploaded" ]; then
+            echo "::notice::${ASSET} is already attached to ${TAG} in ${REPO}: nothing written."
+            exit 0
+          fi
+          if [ -n "$state" ]; then
+            echo "::warning::${ASSET} is attached to ${TAG} in ${REPO} in state '${state}' (incomplete upload): deleted and uploaded again."
+            gh release delete-asset "$TAG" "$ASSET" -R "$REPO" --yes
+          fi
+          gh release upload "$TAG" "$ASSET" -R "$REPO"
+
+          # Check what GitHub stored against the local file, then the content
+          # of the asset downloaded back against the tree of the tag.
+          size="$(stat -c %s "$ASSET")"
+          sha="$(sha256sum "$ASSET" | cut -d ' ' -f 1)"
+          remote="$(gh release view "$TAG" -R "$REPO" --json assets \
+            --jq '.assets[] | select(.name == env.ASSET) | "\(.state) \(.size) \(.digest // "")"')"
+          read -r r_state r_size r_digest <<< "$remote"
+          if [ "${r_state:-}" != "uploaded" ] || [ "${r_size:-}" != "$size" ] \
+            || { [ -n "${r_digest:-}" ] && [ "$r_digest" != "sha256:${sha}" ]; }; then
+            echo "::error::${ASSET} on ${TAG} in ${REPO} does not match the local archive (state '${r_state:-missing}', size ${r_size:-none} for ${size}, digest '${r_digest:-none}' for sha256:${sha}). The faulty asset is deleted: re-run this job."
+            gh release delete-asset "$TAG" "$ASSET" -R "$REPO" --yes || true
+            exit 1
+          fi
+          if [ -z "${r_digest:-}" ]; then
+            echo "::warning::GitHub gave no digest for ${ASSET}: checked on state and size only."
+          fi
+          download="$(mktemp -d)"
+          gh release download "$TAG" -R "$REPO" --pattern "$ASSET" --dir "$download"
+          if ! node scripts/archive.mjs verify --zip "$download/$ASSET"; then
+            echo "::error::The downloaded ${ASSET} does not match the tree of ${TAG}. The faulty asset is deleted: re-run this job."
+            gh release delete-asset "$TAG" "$ASSET" -R "$REPO" --yes || true
+            exit 1
+          fi
+          echo "::notice::${ASSET} attached to ${TAG} in ${REPO} (${size} bytes, sha256:${sha})."
+
+      # Last step: from here the release is immutable. It is marked "latest"
+      # only if it has the highest version (sort -V) of the published ones, so
+      # a retry of an older tag never takes the label from a newer release.
+      - name: Publish the release
+        if: ${{ !inputs.dry_run }}
+        env:
+          GH_TOKEN: ${{ steps.generate_token.outputs.token }}
+        run: |
+          set -euo pipefail
+          export ASSET="steami-simulator-extensions-${TAG}.zip"
+          state="$(gh release view "$TAG" -R "$REPO" --json assets --jq '.assets[] | select(.name == env.ASSET) | .state')"
+          if [ "$state" != "uploaded" ]; then
+            echo "::error::${ASSET} is not attached to ${TAG} in state 'uploaded' (got '${state:-missing}'): the release stays a draft."
+            exit 1
+          fi
+          highest="$({ gh release list -R "$REPO" --limit 200 --json tagName,isDraft \
+            --jq '.[] | select(.isDraft | not) | .tagName'; echo "$TAG"; } | sort -V | tail -n 1)"
+          if [ "$highest" = "$TAG" ]; then
+            gh release edit "$TAG" -R "$REPO" --draft=false --latest
+          else
+            gh release edit "$TAG" -R "$REPO" --draft=false --latest=false
+          fi
+          echo "::notice::Release ${TAG} published in ${REPO}."
+
+      # The robot of the editor reads /releases/latest: trigger it only once the release
+      # is published. Never fails the job.
+      - name: Token for the downstream bots
+        id: downstream_token
+        if: ${{ !inputs.dry_run }}
+        continue-on-error: true # without a token we warn and the crons take over
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        with:
+          client-id: ${{ secrets.RELEASE_APP_ID }}
+          private-key: ${{ secrets.RELEASE_APP_SECRET }}
+          owner: steamicc
+          repositories: micropython-steami-editor # the repositories of the targets, comma-separated
+          permission-actions: write
+
+      - name: Trigger the downstream bots
+        if: ${{ !inputs.dry_run }}
+        continue-on-error: true # a failed trigger never fails the publication
+        env:
+          GH_TOKEN: ${{ steps.downstream_token.outputs.token }}
+          TOKEN_OUTCOME: ${{ steps.downstream_token.outcome }}
+        run: |
+          if [ "$TOKEN_OUTCOME" != success ]; then
+            echo "::warning::App token unavailable: the downstream bots will run on their cron."
+            exit 0
+          fi
+          # One target per "<repo> <bot>" string; a failed target does not stop the next ones.
+          for target in "micropython-steami-editor suivre-extensions.yml"; do
+            read -r repo workflow <<<"$target"
+            gh workflow run "$workflow" -R "steamicc/$repo" \
+              || echo "::warning::Bot $workflow of steamicc/$repo not triggered: its cron will take over (check the App's Actions write permission and its installation on this repository)."
+          done
