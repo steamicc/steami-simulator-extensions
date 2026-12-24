@@ -13,6 +13,7 @@ Une extension peut aussi être un module Jacdac, branché sur la carte simulée 
 | [Carte radio](extensions/carte-radio/README.md)               | un programme qui utilise `steami.Radio`, sans deuxième carte           |
 | [Thermomètre Xiaomi](extensions/thermometre-xiaomi/README.md) | un programme qui utilise le module `xiaomi_ble`, sans vrai thermomètre |
 | [Téléphone](extensions/telephone/README.md)                   | un programme qui attend une connexion Bluetooth, sans vrai téléphone   |
+| [Servo](extensions/servo/README.md)                           | un programme qui utilise `jacdac.Servo`, sans le module Servo du kit B |
 
 ## Écrire son extension
 
