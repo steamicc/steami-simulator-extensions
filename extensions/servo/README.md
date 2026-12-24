@@ -5,7 +5,8 @@ Le module Servo du kit B de KittenBot, virtuel, pour essayer un programme qui ut
 
 - **Sortie 1**, **Sortie 2** : l'angle demandé par le programme à chacun des deux servomoteurs, de 0
   à 180°. Un angle plus grand ou plus petit s'arrête au bord.
-- **au repos** : le programme ne commande pas cette sortie, ou le module est débranché.
+- **au repos** : aucun programme n'a commandé cette sortie depuis que le module est branché. À l'arrêt
+  du programme, le servomoteur reste alimenté et garde son dernier angle.
 
 Le module Power du kit est branché avec lui, car un servomoteur demande plus de courant que la carte
 n'en donne. Débrancher « Module Power », puis relancer le programme : la bibliothèque le réclame,
@@ -36,3 +37,7 @@ L'extension est écrite d'après la [norme Jacdac](https://jacdac.github.io/jacd
 et n'est pas encore comparée à un vrai module. La vitesse de l'aiguille, 400° par seconde, est un
 ordre de grandeur. Dans le simulateur, les servomoteurs tournent même sans le module Power ; avec
 les vrais, le brancher.
+
+Deux détails de la norme ne sont pas simulés, et la classe `Servo` ne s'en sert pas : le registre
+`offset` ne décale pas l'aiguille, et le registre `angle`, relu, donne l'angle demandé, même hors des
+bornes.
