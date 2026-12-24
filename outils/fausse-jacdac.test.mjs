@@ -317,3 +317,63 @@ test('un cadran, un curseur et un nombre sans valeur sont à leur minimum', () =
   panneau.changer('cadran', { valeur: 3 });
   assert.deepEqual([panneau.lire('cadran'), essai.controle('cadran').repos], [3, true]);
 });
+
+test('un nombre du panneau : montré entre ses bornes, lu tel que l’extension l’a donné', () => {
+  const { panneau, essai } = creerFausseApi();
+  for (const type of ['cadran', 'curseur', 'nombre']) {
+    panneau.decrire([{ type, id: 'a', nom: 'A', min: 0, max: 180, valeur: 200 }]);
+    const vues = () => [essai.controle('a').valeur, panneau.lire('a')];
+    assert.deepEqual(vues(), [180, 200], type);
+    panneau.changer('a', { valeur: 270 });
+    assert.deepEqual(vues(), [180, 270], type);
+    panneau.changer('a', { valeur: -5 });
+    assert.deepEqual(vues(), [0, -5], type);
+    panneau.changer('a', { valeur: 90 });
+    panneau.changer('a', { max: 45 });
+    assert.deepEqual(vues(), [45, 90], type);
+  }
+});
+
+test('un nombre du panneau : ce qui est refusé, avec les phrases de l’éditeur', () => {
+  const bras = { type: 'cadran', id: 'b', nom: 'B', min: 0, max: 180 };
+  for (const [champs, phrase] of [
+    [{ min: undefined }, '« b », min : un nombre est attendu, pas undefined'],
+    [{ max: '9' }, '« b », max : un nombre est attendu, pas « 9 »'],
+    [{ min: 180 }, '« b » : min doit être plus petit que max'],
+    [{ valeur: 'x' }, '« b », valeur : un nombre est attendu, pas « x »'],
+    [{ valeur: NaN }, '« b », valeur : un nombre est attendu, pas NaN'],
+    [{ vitesse: 0 }, '« b », vitesse : un nombre positif est attendu'],
+    [{ repos: 1 }, '« b », repos : true ou false est attendu, pas 1'],
+  ]) {
+    const { panneau } = creerFausseApi();
+    assert.throws(() => panneau.decrire([{ ...bras, ...champs }]), { message: phrase });
+    panneau.decrire([bras]);
+    assert.throws(() => panneau.changer('b', champs), { message: phrase });
+  }
+  for (const type of ['curseur', 'nombre']) {
+    const { panneau } = creerFausseApi();
+    assert.throws(() => panneau.decrire([{ ...bras, type, pas: 0 }]), {
+      message: '« b », pas : un nombre positif est attendu',
+    });
+  }
+});
+
+test('une extension entière : son en-tête est celui que l’éditeur accepte', () => {
+  const extension = { interface: 2, nom: 'E', branchements: ['jacdac'], demarrer() {} };
+  creerFausseApi(extension);
+  creerFausseApi({ ...extension, interface: 1, branchements: undefined });
+  const lues = 'demandée par l’extension, l’éditeur lit les interfaces 1 et 2';
+  for (const [champs, phrase] of [
+    [{ interface: 3 }, `interface 3 ${lues}`],
+    [{ interface: undefined }, `interface undefined ${lues}`],
+    [{ nom: undefined }, 'nom manque'],
+    [{ nom: ' ' }, 'nom manque'],
+    [{ nom: 5 }, 'nom : un texte est attendu, pas 5'],
+    [{ nom: 'x'.repeat(41) }, 'nom : 41 caractères, 40 au plus'],
+    [{ branchements: null }, "branchements manque : ['radio']"],
+    [{ branchements: 'jacdac' }, 'branchements : une liste est attendue'],
+    [{ branchements: [5] }, 'branchements : un texte est attendu, pas 5'],
+  ]) {
+    assert.throws(() => creerFausseApi({ ...extension, ...champs }), { message: phrase });
+  }
+});

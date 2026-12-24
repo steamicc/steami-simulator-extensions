@@ -3,7 +3,17 @@
 // docs/interface.md : chacun de ses codes est exécuté tel qu'il est écrit. Les extensions entières
 // ont aussi leur essai ici, et les numéros des programmes sont ceux de la norme.
 import assert from 'node:assert/strict';
-import { existsSync, readFileSync } from 'node:fs';
+import { spawnSync } from 'node:child_process';
+import {
+  copyFileSync,
+  existsSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import test from 'node:test';
 import { creerFausseApi } from './fausse-api.mjs';
 
@@ -22,7 +32,8 @@ const importer = async (code) =>
 
 const JS = blocs('js');
 const ENTIERES = JS.filter(({ code }) => code.startsWith('export default'));
-const EXTRAITS = JS.filter(({ code }) => !code.startsWith('export default'));
+const ESSAIS = JS.filter(({ code }) => code.startsWith('import '));
+const EXTRAITS = JS.filter((bloc) => !ENTIERES.includes(bloc) && !ESSAIS.includes(bloc));
 const PANNEAU = EXTRAITS.find(({ code }) => code.startsWith('panneau.decrire(['));
 
 // L'extension entière de ce nom, dans la documentation.
@@ -79,10 +90,36 @@ for (const { code, ligne } of EXTRAITS) {
   test(`docs/interface.md:${ligne} : l’extrait s’exécute`, () => executer(code));
 }
 
+// À côté de la première extension et des fichiers que la page dit de copier, avec sa commande.
+test('le fichier d’essai de la page marche tel quel', (t) => {
+  assert.equal(ESSAIS.length, 1);
+  const dossier = mkdtempSync(join(tmpdir(), 'essai-extension-'));
+  t.after(() => rmSync(dossier, { recursive: true }));
+  writeFileSync(join(dossier, 'extension.mjs'), ENTIERES[0].code);
+  writeFileSync(join(dossier, 'extension.test.mjs'), ESSAIS[0].code);
+  const copies = ['fausse-api.mjs', 'fausse-jacdac.mjs', 'servicesJacdac.json', 'LICENSE-jacdac'];
+  for (const nom of copies) {
+    assert.ok(texte.includes(`\`${nom}\``) || texte.includes(`outils/${nom}\``), nom);
+    copyFileSync(new URL(nom, import.meta.url), join(dossier, nom));
+  }
+  assert.match(texte, /^node --test$/m);
+  const env = { ...process.env };
+  delete env.NODE_TEST_CONTEXT; // un essai dans un essai
+  const { status, stdout } = spawnSync(process.execPath, ['--test'], {
+    ...{ cwd: dossier, env, encoding: 'utf8' },
+  });
+  assert.equal(status, 0, stdout);
+  assert.match(stdout, /pass 1\b/);
+});
+
 test('le thermomètre Jacdac : le programme lit ce que règle l’élève', async () => {
   const { essai } = await demarrer('Thermomètre Jacdac');
   assert.equal(essai.lire(0, 0, 'temperature'), 20);
   await essai.agir('t', -4.5);
+  assert.equal(essai.lire(0, 0, 'temperature'), -4.5);
+  // Rebranché, il redonne ce que le curseur montre.
+  essai.brancher(0, false);
+  essai.brancher(0, true);
   assert.equal(essai.lire(0, 0, 'temperature'), -4.5);
 });
 
@@ -99,19 +136,50 @@ test('le servo : l’aiguille suit le programme, et se repose quand il est débr
   assert.deepEqual(bras(), [0, true]);
 });
 
+// Le service que l'extrait « Un service à soi » décrit, comme une ligne de la table.
+function serviceASoi() {
+  const { code } = EXTRAITS.find((e) => e.code.includes('classe: 0x'));
+  const service = { surEcriture() {}, surCommande() {}, changer() {}, envoyer() {} };
+  let lu;
+  const jacdac = {
+    brancher({ services }) {
+      [lu] = services;
+      return { services: [service] };
+    },
+  };
+  new Function('jacdac', code)(jacdac);
+  const lignes = (paquets, genre) =>
+    Object.entries(paquets).map(([nom, p]) => [genre(p), nom, p.numero, p.format]);
+  return [
+    lu.classe,
+    [
+      ...lignes(lu.registres, (r) => (r.ecriture ? 'rw' : 'ro')),
+      ...lignes(lu.commandes, () => 'command'),
+      ...lignes(lu.evenements, () => 'event'),
+    ],
+  ];
+}
+
 // CLASS et les numéros des registres et des commandes : 0x1421BAC7, get(0x101), set(0x02).
 test('les programmes : des classes et des numéros de la norme', () => {
   const programmes = blocs('python').filter(({ code }) => code.includes('(Service)'));
   assert.ok(programmes.length >= 2);
-  const parClasse = new Map(Object.values(TABLE.services));
+  const parClasse = new Map([...Object.values(TABLE.services), serviceASoi()]);
   for (const { code, ligne } of programmes) {
-    const [, classe] = /CLASS = (0x[0-9A-F]{8})\n/.exec(code);
+    const [, classe] = /CLASS = (0x[0-9A-F]{8})\n/i.exec(code);
     const lignes = parClasse.get(Number(classe));
     assert.ok(lignes, `ligne ${ligne} : ${classe}`);
-    const genres = { get: ['ro', 'rw', 'const'], set: ['rw'], command: ['command'] };
-    const appels = [...code.matchAll(/\.(get|set|command)\((0x[0-9A-F]+)/g)];
+    const genres = {
+      get: ['ro', 'rw', 'const'],
+      set: ['rw'],
+      command: ['command'],
+      code: ['event'],
+    };
+    const appels = [...code.matchAll(/(?:\.(get|set|command)\(|\b(code) == )(0x[0-9A-F]+)/g)].map(
+      ([, appel, evenement, numero]) => [appel ?? evenement, numero],
+    );
     assert.ok(appels.length > 0);
-    for (const [, appel, numero] of appels) {
+    for (const [appel, numero] of appels) {
       assert.ok(
         lignes.some(([genre, , n]) => genres[appel].includes(genre) && n === Number(numero)),
         `ligne ${ligne} : ${appel}(${numero})`,
@@ -130,6 +198,25 @@ test('le tableau des formats donne les octets de interface.json', () => {
         JSON.stringify(e.valeur) === JSON.stringify(JSON.parse(valeur.replaceAll("'", '"'))),
     );
     assert.equal(octets.replaceAll(' ', ''), exemple?.octets, `${format} ${valeur}`);
+  }
+});
+
+// pack("<h", int(1 * 32767)) : à refaire avec une autre valeur, sans dépasser aux bornes du format.
+test('les calculs du tableau des formats donnent ces octets, et tiennent aux bornes', () => {
+  const lignes = [
+    ...texte.matchAll(
+      /^\| `([^`]+)` +\| `[^`]+` +\| `([^`]+)` +\| `pack\("<(\w)", int\((\S+) \* (\d+)\)\)`/gm,
+    ),
+  ];
+  assert.ok(lignes.length >= 6);
+  const TAILLES = { B: [1, false], H: [2, false], h: [2, true], I: [4, false], i: [4, true] };
+  for (const [, format, octets, type, valeur, facteur] of lignes) {
+    const [taille, signe] = TAILLES[type];
+    const ecrit = Buffer.alloc(taille);
+    ecrit[signe ? 'writeIntLE' : 'writeUIntLE'](Math.trunc(valeur * facteur), 0, taille);
+    assert.equal(ecrit.toString('hex'), octets.replaceAll(' ', ''), `${format} ${valeur}`);
+    const max = 2 ** (8 * taille - (signe ? 1 : 0)) - 1;
+    if (/^(u0|i1)\./.test(format)) assert.ok(facteur <= max, `${format} : 1 déborde`);
   }
 });
 

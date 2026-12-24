@@ -9,7 +9,8 @@
 // (https://github.com/microsoft/jacdac, licence MIT : LICENSE-jacdac).
 //
 // Ce qui n'est pas simulé : les groupes de 50 ms (ici, chaque écriture arrive seule, aussitôt), une
-// écriture du programme qui croise un changement de l'extension, et « Relancer ».
+// écriture du programme qui croise un changement de l'extension, « Relancer », et la limite de 100
+// messages par seconde, que chaque changer() et chaque envoyer() d'un service compte.
 import { readFileSync } from 'node:fs';
 
 const LIMITES = { appareils: 16, services: 8, registres: 40, octets: 236, numero: 0xfff, nom: 40 };
@@ -25,7 +26,7 @@ function lireTable() {
   return table;
 }
 
-const montrer = (valeur) => {
+export const montrer = (valeur) => {
   if (typeof valeur === 'object' && valeur !== null) return 'un objet';
   const texte = typeof valeur === 'string' ? `« ${valeur} »` : String(valeur);
   return texte.length > 40 ? `${texte.slice(0, 40)}…` : texte;

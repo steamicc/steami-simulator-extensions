@@ -67,10 +67,10 @@ Ce qui change de l'interface 1 à la 2 :
 - `panneau.changer()` ne montre plus son résultat aussitôt, mais quand la fonction en cours rend la
   main. Voir [Changer le panneau avant un long calcul](#changer-le-panneau-avant-un-long-calcul).
 
-L'éditeur montre un module Jacdac dans l'onglet « Capteurs », sous « Modules Jacdac », quand le
-programme importe `jacdac`. Un appareil radio est dans l'onglet « Voisins ». Un appareil qui a les
-deux branchements est sous « Modules Jacdac » si le programme importe `jacdac`, sinon dans
-« Voisins ».
+L'éditeur montre un module Jacdac sous la carte, dans « Modules Jacdac », quand le programme importe
+`jacdac` (dans l'onglet « Capteurs », s'il y a des onglets). Un appareil radio est dans l'onglet
+« Voisins ». Un appareil qui a les deux branchements est sous « Modules Jacdac » si le programme
+importe `jacdac`, sinon dans « Voisins ».
 
 ## Le dépôt d'une extension
 
@@ -379,6 +379,9 @@ export default {
       },
     ]);
     regler(20);
+    module.surBranchement((branche) => {
+      if (branche) regler(panneau.lire('t'));
+    });
   },
 };
 ```
@@ -415,8 +418,8 @@ while True:
 ```
 
 Pour l'essayer : ouvrir <https://python.steami.cc>, choisir « Simulateur », coller le programme et
-cliquer sur « Essayer ». Dans l'onglet « Capteurs », sous « Modules Jacdac », choisir « + Ajouter »,
-puis « Ouvrir un fichier… ». Le programme affiche la valeur du curseur.
+cliquer sur « Essayer ». Sous la carte, à côté de « Modules Jacdac », choisir « + Ajouter », puis
+« Ouvrir un fichier… ». Le programme affiche la valeur du curseur.
 
 - Un module a un ou plusieurs **services**. Un service est une fonction du module : mesurer une
   température, tourner un moteur, jouer un son.
@@ -424,6 +427,8 @@ puis « Ouvrir un fichier… ». Le programme affiche la valeur du curseur.
   la température, le programme la lit.
 - La carte simulée répond seule au programme, avec la dernière valeur donnée. L'extension n'a pas à
   répondre à chaque lecture.
+- L'élève peut débrancher le module. Rebranché, le module a oublié sa valeur : `surBranchement` lui
+  redonne celle du curseur.
 
 La classe `Thermometre` est nécessaire parce que la bibliothèque n'a pas ce module. Elle est
 expliquée [plus bas](#la-classe-python-du-programme).
@@ -447,9 +452,11 @@ ligne se lit ainsi :
 
 - `rw` : un registre que le programme lit et écrit. `ro` et `const` : il peut seulement le lire.
   `command` : une commande. `event` : un évènement.
-- Puis le nom, le numéro, et le [format](#les-formats) de la valeur.
-- `true` à la fin : le registre est facultatif. Une valeur de plus est la première valeur ; sans elle,
-  c'est zéro ou `false`.
+- Puis le nom, le numéro, et le [format](#les-formats) de la valeur. Le numéro est en décimal : `257`
+  est `0x101`. Python accepte les deux.
+- `true` en cinquième : le registre est facultatif. Il n'existe que si `valeurs` le donne.
+- Un sixième élément est la première valeur d'un registre qui n'est pas facultatif. Sans lui, c'est
+  zéro ou `false`.
 
 ### Recevoir ce que le programme écrit : un servomoteur
 
@@ -613,7 +620,8 @@ module.rebrancher();
 
 - Un module rebranché retrouve ses **premières valeurs**, celles de `jacdac.brancher`. Ce que
   `changer` avait donné depuis est perdu, comme quand un vrai module n'est plus alimenté. Quand
-  `fn(true)` est appelée, elles sont en place : y rappeler `changer` si besoin.
+  `fn(true)` est appelée, elles sont en place : y rappeler `changer`, comme le
+  [thermomètre](#un-premier-module--un-thermomètre).
 - Un module débranché ne reçoit rien, et ses évènements sont perdus.
 - `jacdac.brancher` n'appelle pas `fn` : le module est branché dès le départ.
 - « Relancer » redonne aux modules leurs premières valeurs. Un module que l'élève a débranché le
@@ -667,12 +675,14 @@ Les octets sont utiles pour écrire la classe Python :
 | `u22.10`  | `20.5`   | `00 52 00 00` | `pack("<I", int(20.5 * 1024))` |
 | `u0.16`   | `1`      | `ff ff`       | `pack("<H", int(1 * 65535))`   |
 | `u0.8`    | `0.4`    | `66`          | `pack("<B", int(0.4 * 255))`   |
-| `i1.15`   | `-1`     | `00 80`       | `pack("<h", int(-1 * 32768))`  |
+| `i1.15`   | `1`      | `ff 7f`       | `pack("<h", int(1 * 32767))`   |
 | `bool`    | `true`   | `01`          | `b"\x01"`                      |
 | `u8`      | `200`    | `c8`          | `pack("<B", 200)`              |
 | `f32`     | `1.5`    | `00 00 c0 3f` | `pack("<f", 1.5)`              |
 | `u16 u16` | `[1, 2]` | `01 00 02 00` | `pack("<HH", 1, 2)`            |
 | `s`       | `'é'`    | `c3 a9`       | `"é".encode()`                 |
+
+Pour lire, faire l'inverse : `unpack("<H", octets)[0] / 65535` pour `u0.16`.
 
 Une écriture trop courte du programme est complétée par des zéros ; trop longue, elle est coupée.
 
@@ -722,8 +732,7 @@ Buzzer().play(440, 500)
 
 La même classe marche avec un vrai module, si le module suit la norme.
 
-Recevoir un évènement demande quelques lignes de plus : prendre pour modèle
-[jacdac_keycapbutton.py](https://github.com/steamicc/micropython-steami-lib/blob/main/lib/jacdac/jacdac_keycapbutton.py).
+Pour recevoir un évènement, voir le programme d'[un service à soi](#un-service-à-soi).
 
 Quand un module a deux fois le même service, la bibliothèque donne deux fois le premier. Ajouter
 alors dans la classe du module :
@@ -772,6 +781,57 @@ station.envoyer('pleine');
 - `classe` est au choix, mais doit être la même dans le programme. Éviter celles de
   [servicesJacdac.json](../outils/servicesJacdac.json).
 
+Le programme pour cette station :
+
+```python
+from struct import pack, unpack
+from time import sleep_ms
+
+from jacdac import Module, Service, get_bus
+
+
+class ServiceStation(Service):
+    CLASS = 0x1ABCDEF0
+
+
+class Station(Module):
+    _SERVICES = (ServiceStation,)
+    _NAME = "Station"
+    pleines = 0
+
+    def _configure(self):
+        service = self._services[0]
+        get_bus().subscribe(service._device.id, service._index, self._event)
+
+    def _event(self, code, payload):
+        if code == 0x01:
+            self.pleines += 1
+
+    def set_seuil(self, seuil):
+        if self._bind():
+            self._services[0].set(0x80, pack("<B", seuil))
+
+    def niveau(self):
+        octets = self._services[0].get(0x101) if self._bind() else None
+        if octets is None:
+            return None
+        return unpack("<H", octets)[0] / 65535
+
+
+station = Station()
+station.set_seuil(30)
+
+while True:
+    print(station.niveau(), station.pleines)
+    sleep_ms(500)
+```
+
+- La bibliothèque appelle `_configure` quand `self._bind()` trouve le module, et de nouveau quand il
+  est rebranché. `subscribe` y donne la méthode à appeler pour chaque évènement.
+- Dans `_event`, `code` est le `numero` de l'évènement, et `payload` ses octets.
+- Un exemple plus complet, celui d'un bouton :
+  [jacdac_keycapbutton.py](https://github.com/steamicc/micropython-steami-lib/blob/main/lib/jacdac/jacdac_keycapbutton.py).
+
 ### Les limites de Jacdac
 
 - Un module a 8 services au plus, un service 40 registres, 40 commandes et 40 évènements, une valeur
@@ -781,10 +841,13 @@ station.envoyer('pleine');
   D'un registre écrit plusieurs fois entre-temps, seule la dernière valeur arrive. L'aiguille d'un
   servo suit donc bien, mais compter les écritures n'est pas possible.
 - **Les commandes** arrivent dans les mêmes groupes, dans l'ordre. Aucune n'est perdue.
-- Dans un même groupe, `panneau.changer` peut être appelée souvent : les changements d'un contrôle se
-  réunissent, jusqu'à 64 changements répétés. Un programme qui envoie plus de 1 300 commandes par
-  seconde peut faire dépasser cette limite, et arrêter une extension qui change son panneau à
-  chacune.
+- **Chaque `service.changer` avec une nouvelle valeur, chaque `service.envoyer` et chaque
+  `panneau.ajouter` est un message**, et il y en a [100 par seconde](#ce-qui-est-possible-et-ce-qui-ne-lest-pas)
+  au plus. Une extension qui répond ainsi à chaque commande n'en suit que quelques dizaines par
+  seconde ; au-delà, elle est arrêtée.
+- `panneau.changer`, seule, coûte moins : dans un groupe, les changements répétés se réunissent,
+  jusqu'à 64 pour tous les contrôles ensemble. Une extension qui change un seul contrôle à chaque
+  commande en suit environ 1 300 par seconde ; avec deux contrôles, environ 650.
 - 64 évènements au plus attendent que la carte les lise. Au-delà, les plus anciens sont perdus.
 
 ## Le programme
@@ -806,7 +869,7 @@ programme.suivreAppel('set_group', (n) => {
   console du navigateur).
 - Ni la page, ni Internet, ni `import` : tout est dans le fichier.
 - 256 Ko au plus pour le fichier, 40 contrôles, 100 messages par seconde en moyenne vers l'éditeur
-  (`changer`, `ajouter`, `annoncer`…). Une carte peut envoyer plus vite que cela : ne pas
+  (`changer`, `ajouter`, `annoncer`, `envoyer`…). Une carte peut envoyer plus vite que cela : ne pas
   appeler `ajouter` ou `changer` à chaque valeur suivie, mais quelques fois par seconde.
 - Une extension qui a une erreur, ou qui ne répond plus pendant quelques secondes (une boucle sans
   fin), est arrêtée. Sa ligne dans l'éditeur donne le message et le numéro de la ligne, avec un
@@ -818,12 +881,32 @@ programme.suivreAppel('set_group', (n) => {
 l'élève, le programme et les autres cartes. Pour s'en servir ailleurs, copier aussi
 `fausse-jacdac.mjs`, `servicesJacdac.json` et `LICENSE-jacdac`, du même dossier.
 
+Il faut [Node.js](https://nodejs.org/fr), version 20 ou plus. Pour la première extension de cette page,
+écrire à côté d'`extension.mjs` et de ces copies un fichier `extension.test.mjs` :
+
 ```js
-const api = creerFausseApi();
-extension.demarrer(api);
-await api.essai.agir('t', 25);
-assert.deepEqual(api.essai.valeurs.at(-1), { nom: 'THERMO', valeur: 25 });
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { creerFausseApi } from './fausse-api.mjs';
+import extension from './extension.mjs';
+
+test('le curseur change la valeur annoncée', async () => {
+  const api = creerFausseApi(extension);
+  extension.demarrer(api);
+  await api.essai.agir('t', 25);
+  assert.deepEqual(api.essai.valeurs.at(-1), { nom: 'THERMO', valeur: 25 });
+});
 ```
+
+Puis, dans ce dossier :
+
+```sh
+node --test
+```
+
+- `await api.essai.agir(id, valeur)` joue l'élève : il règle un contrôle. Pour un bouton, sans valeur :
+  `agir('alerte')`.
+- `api.essai.controle(id)` donne ce que le panneau montre : `controle('etat').texte`.
 
 `api.essai.entendreValeur('CARTE', 1)` joue la carte qui annonce une valeur, et
 `api.essai.annonces` donne les octets annoncés.
@@ -840,7 +923,8 @@ carte.changer('181a', '2a6e', Uint8Array.of(2)); // fn reçoit [2]
 carte.partir(); // surDepart est appelée
 ```
 
-Pour un module Jacdac, donner l'extension à `creerFausseApi` : ses `branchements` sont lus dedans.
+Pour un module Jacdac, `creerFausseApi(extension)` donne les `branchements` de l'extension. Avec le
+servo :
 
 ```js
 const api = creerFausseApi(extension);
@@ -856,7 +940,10 @@ assert.equal(api.essai.controle('bras').repos, true);
 - `api.essai.commander(0, 0, 'play_tone', [2272, 1136, 500])` envoie une commande du programme.
 - `api.essai.evenements` donne les évènements envoyés : `[{ module, service, nom, valeur }]`.
 - `api.essai.modules` donne les modules : `[{ nom, produit, appareils, branche, services }]`.
+- Une valeur lue est arrondie à son format : `0.5` peut donner `0.50000763`. Comparer alors avec une
+  marge : `assert.ok(Math.abs(lue - 0.5) < 0.001)`.
 - Quand le module est débranché, `lire` donne `null`, comme le `None` du programme.
 
 Ici, chaque écriture arrive seule, aussitôt. Dans l'éditeur, elles viennent par groupes. « Relancer »
-n'est pas simulé.
+et la limite de 100 messages par seconde ne sont pas simulés : une extension trop bavarde passe
+l'essai, et s'arrête dans l'éditeur.

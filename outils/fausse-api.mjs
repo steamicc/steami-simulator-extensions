@@ -25,7 +25,7 @@
 //   api.essai.lire(0, 0, 'angle');                // ce qu'il y lit
 //   api.essai.brancher(0, false);                 // l'élève débranche le module
 
-import { creerFausseJacdac } from './fausse-jacdac.mjs';
+import { creerFausseJacdac, montrer } from './fausse-jacdac.mjs';
 
 const DONNEES_MAX = 31;
 const ECRITURE_MAX = 253;
@@ -146,36 +146,85 @@ const SILENCE_MS = 3000;
 const VALEURS = { champ: '', choix: '', groupe: false };
 const BORNES = ['nombre', 'curseur', 'cadran'];
 
+const absent = (valeur) => valeur === undefined || valeur === null;
+
+// Ce que l'éditeur refuse d'un contrôle de BORNES, avec ses phrases (controle.mjs), et la valeur
+// qu'il montre : ramenée entre min et max.
+function verifierNombre({ type, id, min, max, valeur, pas, vitesse, repos }) {
+  const nombre = (n, champ) => {
+    if (Number.isFinite(n)) return n;
+    throw new Error(`« ${id} », ${champ} : un nombre est attendu, pas ${montrer(n)}`);
+  };
+  const positif = (n, champ) => {
+    if (absent(n) || nombre(n, champ) > 0) return;
+    throw new Error(`« ${id} », ${champ} : un nombre positif est attendu`);
+  };
+  if (nombre(min, 'min') >= nombre(max, 'max')) {
+    throw new Error(`« ${id} » : min doit être plus petit que max`);
+  }
+  const montree = absent(valeur) ? min : nombre(valeur, 'valeur');
+  if (type !== 'cadran') positif(pas, 'pas');
+  else {
+    positif(vitesse, 'vitesse');
+    if (!absent(repos) && typeof repos !== 'boolean') {
+      throw new Error(`« ${id} », repos : true ou false est attendu, pas ${montrer(repos)}`);
+    }
+  }
+  return Math.min(max, Math.max(min, montree));
+}
+
 const BRANCHEMENTS = ['radio', 'jacdac'];
+const NOM_MAX = 40;
+
+// L'en-tête d'une extension entière.
+function verifierEntete({ interface: version, nom }) {
+  if (version !== 1 && version !== 2) {
+    throw new Error(
+      `interface ${version} demandée par l’extension, l’éditeur lit les interfaces 1 et 2`,
+    );
+  }
+  if (absent(nom) || (typeof nom === 'string' && nom.trim() === '')) throw new Error('nom manque');
+  if (typeof nom !== 'string') {
+    throw new Error(`nom : un texte est attendu, pas ${montrer(nom)}`);
+  }
+  if (nom.length > NOM_MAX) {
+    throw new Error(`nom : ${nom.length} caractères, ${NOM_MAX} au plus`);
+  }
+}
 
 // Ceux que l'extension reçoit, comme dans l'éditeur.
-function branchementsDe({ version, branchements }) {
+function branchementsDe({ interface: version, branchements }) {
   if (version === 1) return ['radio'];
-  if (branchements === undefined) {
+  if (absent(branchements)) {
     if (version === undefined) return ['radio'];
     throw new Error("branchements manque : ['radio']");
   }
+  if (!Array.isArray(branchements)) throw new Error('branchements : une liste est attendue');
   for (const nom of branchements) {
+    if (typeof nom !== 'string') {
+      throw new Error(`branchements : un texte est attendu, pas ${montrer(nom)}`);
+    }
     if (BRANCHEMENTS.includes(nom)) continue;
     throw new Error(`branchement inconnu, « ${nom} » : ${BRANCHEMENTS.join(', ')} sont possibles`);
   }
   return branchements;
 }
 
-// interface, nom, branchements : ceux de l'extension. creerFausseApi(extension) les prend d'elle ;
-// sans eux, la radio seule. adresseCarte : celle de la carte de l'onglet. air : creerAir(), pour
-// plusieurs appareils.
-export function creerFausseApi({
-  interface: version,
-  nom: nomExtension = 'Extension',
-  branchements,
-  adresse = nouvelleAdresse(),
-  adresseCarte = nouvelleAdresse(),
-  air = creerAir(),
-} = {}) {
-  const demandes = branchementsDe({ version, branchements });
+// options : une extension entière, dont l'en-tête est alors vérifié ; ou seulement
+// { branchements, nom }, et sans branchements la radio seule. adresseCarte : celle de la carte de
+// l'onglet. air : creerAir(), pour plusieurs appareils.
+export function creerFausseApi(options = {}) {
+  const {
+    nom: nomExtension = 'Extension',
+    adresse = nouvelleAdresse(),
+    adresseCarte = nouvelleAdresse(),
+    air = creerAir(),
+  } = options;
+  if (options.demarrer) verifierEntete(options);
+  const demandes = branchementsDe(options);
   const jacdac = demandes.includes('jacdac') ? creerFausseJacdac({ nom: nomExtension }) : null;
-  const controles = new Map();
+  const controles = new Map(); // id -> ce que le panneau montre
+  const valeurs = new Map(); // id -> ce que donne panneau.lire()
   const annonces = [];
   const suivis = new Map();
   const cartes = new Map(); // adresse -> une carte de poserCarte()
@@ -213,16 +262,22 @@ export function creerFausseApi({
     for (const { contenu, options, ...champs } of liste) {
       if (champs.id !== undefined) {
         if (controles.has(champs.id)) throw new Error(`deux contrôles « ${champs.id} »`);
-        const valeur = BORNES.includes(champs.type) ? (champs.min ?? 0) : VALEURS[champs.type];
-        const c = { valeur, erreur: null, visible: true, ...champs };
+        const c = { valeur: VALEURS[champs.type], erreur: null, visible: true, ...champs };
         if (champs.type === 'cadran') c.repos ??= false;
         if (champs.type === 'groupe') c.valeur = champs.ouvert ?? false;
         if (champs.type === 'journal') c.messages = [];
         if (champs.type === 'choix') choisir(c);
+        const donnee = BORNES.includes(champs.type) ? (champs.valeur ?? champs.min) : c.valeur;
+        if (BORNES.includes(champs.type)) c.valeur = verifierNombre(c);
         controles.set(champs.id, c);
+        valeurs.set(champs.id, donnee);
       }
       inscrire(contenu ?? options ?? []);
     }
+  }
+  function regler(id, valeur) {
+    controle(id).valeur = valeur;
+    valeurs.set(id, valeur);
   }
   // Rien n'est choisi quand la valeur n'est pas dans la liste.
   function choisir(c) {
@@ -367,13 +422,22 @@ export function creerFausseApi({
     panneau: {
       decrire(liste) {
         controles.clear();
+        valeurs.clear();
         inscrire(liste);
       },
       changer(id, champs) {
-        const c = Object.assign(controle(id), champs);
+        const c = controle(id);
+        const change = { ...c, ...champs };
+        if (BORNES.includes(c.type)) change.valeur = verifierNombre(change);
+        Object.assign(c, change);
         if (c.type === 'choix') choisir(c);
+        if (!BORNES.includes(c.type)) valeurs.set(id, c.valeur);
+        else if (champs.valeur !== undefined) valeurs.set(id, champs.valeur);
       },
-      lire: (id) => controle(id).valeur,
+      lire(id) {
+        controle(id);
+        return valeurs.get(id);
+      },
       ajouter(id, message) {
         controle(id).messages.push(message);
       },
@@ -399,9 +463,9 @@ export function creerFausseApi({
       async agir(id, valeur) {
         const c = controle(id);
         if (!c.visible) throw new Error(`le contrôle « ${id} » est caché`);
-        if (c.type !== 'bouton') c.valeur = valeur;
+        if (c.type !== 'bouton') regler(id, valeur);
         c.erreur = (await c.action?.(valeur)) ?? null;
-        if (c.type === 'champ' && c.bouton && c.erreur === null) c.valeur = '';
+        if (c.type === 'champ' && c.bouton && c.erreur === null) regler(id, '');
       },
       // Le programme affiché appelle nom(valeur). undefined : il ne l'appelle pas. null : seule
       // l'exécution peut dire avec quelle valeur.
