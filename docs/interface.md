@@ -28,12 +28,49 @@ export default {
 };
 ```
 
-- `interface` : la version de cette page, `1`.
+- `interface` : `1` ou `2`. La `1` suffit pour un appareil radio, et marche toujours. La `2` ajoute
+  les [branchements](#les-branchements) ; elle est nécessaire pour un [module Jacdac](#des-modules-jacdac).
 - `nom` : celui de l'appareil dans l'éditeur, 40 caractères au plus.
 - `utile`, facultatif : `{ modules: ['bluetooth'], classes: ['Radio'], fonctions: ['gap_scan'] }`.
   Le menu place l'extension en premier pour un programme qui importe un de ces modules, utilise une
   de ces classes de `steami` ou appelle une de ces fonctions.
 - `demarrer({ radio, panneau, programme })` : appelée une fois, quand l'appareil est ajouté.
+
+## Les branchements
+
+Un branchement est ce qui relie l'appareil à la carte. Il y en a deux :
+
+- `radio` : l'appareil est posé à côté de la carte, et lui parle par Bluetooth ;
+- `jacdac` : l'appareil est un module branché sur le connecteur Jacdac de la carte.
+
+Avec `interface: 2`, l'extension dit ceux qu'elle utilise dans `branchements`, et `demarrer` ne
+reçoit que ceux-là. Un thermomètre plus simple encore :
+
+```js
+export default {
+  interface: 2,
+  nom: 'Thermomètre',
+  branchements: ['radio'],
+  demarrer({ radio, panneau }) {
+    panneau.decrire([{ type: 'ligne', id: 'etat', texte: 'Il fait 20 °C.' }]);
+    radio.annoncerValeur('THERMO', 20);
+  },
+};
+```
+
+Un appareil peut avoir les deux : `branchements: ['radio', 'jacdac']`.
+
+Ce qui change de l'interface 1 à la 2 :
+
+- `branchements` est obligatoire. L'interface 1 ne le lit pas : elle donne toujours la radio, et rien
+  d'autre.
+- `panneau.changer()` ne montre plus son résultat aussitôt, mais quand la fonction en cours rend la
+  main. Voir [Changer le panneau avant un long calcul](#changer-le-panneau-avant-un-long-calcul).
+
+L'éditeur montre un module Jacdac dans l'onglet « Capteurs », sous « Modules Jacdac », quand le
+programme importe `jacdac`. Un appareil radio est dans l'onglet « Voisins ». Un appareil qui a les
+deux branchements est sous « Modules Jacdac » si le programme importe `jacdac`, sinon dans
+« Voisins ».
 
 ## Le dépôt d'une extension
 
@@ -94,6 +131,8 @@ panneau.decrire([
     valeur: 'dedans',
     action: (valeur) => {},
   },
+  // Un cadran à aiguille, de min (à gauche) à max (à droite). L'élève ne le règle pas.
+  { type: 'cadran', id: 'bras', nom: 'Bras', min: 0, max: 180, valeur: 90, unite: '°' },
   // Une valeur affichée, une ligne de texte, une liste de messages (les 50 derniers).
   { type: 'valeur', id: 'lue', nom: 'Température lue', valeur: 21, unite: '°C' },
   { type: 'ligne', id: 'etat', texte: 'En attente' },
@@ -133,6 +172,21 @@ c'est encore dans la liste.
 panneau.changer('lieu', { liste: [{ valeur: 'dedans', nom: 'Dans la salle' }] });
 ```
 
+Un cadran montre une valeur qui change, comme l'angle d'un moteur ou une vitesse.
+
+```js
+panneau.changer('bras', { vitesse: 400 }); // l'aiguille avance de 400 unités par seconde
+panneau.changer('bras', { valeur: 45 });
+panneau.changer('bras', { repos: true }); // grisé, avec « au repos »
+```
+
+- `min` et `max` sont obligatoires. Sans `valeur`, l'aiguille est à `min`. Une valeur hors des bornes
+  est ramenée à la plus proche.
+- Sans `vitesse`, l'aiguille va d'un coup à sa place. La valeur écrite est toujours celle à atteindre.
+- `repos: true` dit que rien ne commande l'aiguille : un moteur éteint, un module débranché.
+- Le cadran est toujours un demi-cercle. Pour un moteur de 270°, l'angle dessiné n'est donc pas
+  l'angle réel ; la valeur écrite, si.
+
 **`panneau.lire(id)`** donne la valeur d'un contrôle : ce que l'élève a réglé ou écrit en dernier.
 
 ```js
@@ -148,6 +202,17 @@ panneau.ajouter('messages', { envoye: true, texte: 'Salut' });
 ```
 
 Les textes s'affichent tels quels : du HTML n'est pas interprété.
+
+### Changer le panneau avant un long calcul
+
+Avec `interface: 2`, les changements faits par une fonction partent ensemble, quand elle se termine
+ou attend. Pour montrer une phrase avant un long calcul, rendre la main entre les deux :
+
+```js
+panneau.changer('etat', { texte: 'Calcul en cours…' });
+await new Promise((suite) => setTimeout(suite)); // la phrase s'affiche ici
+panneau.changer('etat', { texte: 'Terminé' });
+```
 
 ## Des valeurs par radio
 
@@ -276,6 +341,452 @@ try {
 }
 ```
 
+## Des modules Jacdac
+
+Un module Jacdac se branche sur la carte avec un câble : un bouton, un capteur, un moteur. Une
+extension peut en ajouter un au simulateur. Le programme lui parle avec la bibliothèque `jacdac`,
+comme à un vrai module.
+
+### Un premier module : un thermomètre
+
+L'extension entière :
+
+```js
+export default {
+  interface: 2,
+  nom: 'Thermomètre Jacdac',
+  branchements: ['jacdac'],
+  utile: { modules: ['jacdac'] },
+  demarrer({ jacdac, panneau }) {
+    const module = jacdac.brancher({ services: ['temperature'] });
+    const capteur = module.services[0];
+
+    function regler(degres) {
+      capteur.changer('temperature', degres);
+    }
+
+    panneau.decrire([
+      {
+        type: 'curseur',
+        id: 't',
+        nom: 'Température',
+        min: -10,
+        max: 50,
+        pas: 0.5,
+        valeur: 20,
+        unite: '°C',
+        action: regler,
+      },
+    ]);
+    regler(20);
+  },
+};
+```
+
+Le programme de la carte :
+
+```python
+from struct import unpack
+from time import sleep_ms
+
+from jacdac import Module, Service
+
+
+class ServiceTemperature(Service):
+    CLASS = 0x1421BAC7
+
+
+class Thermometre(Module):
+    _SERVICES = (ServiceTemperature,)
+    _NAME = "Thermometre"
+
+    def temperature(self):
+        octets = self._services[0].get(0x101) if self._bind() else None
+        if octets is None:
+            return None
+        return unpack("<i", octets)[0] / 1024
+
+
+thermometre = Thermometre()
+
+while True:
+    print(thermometre.temperature())
+    sleep_ms(500)
+```
+
+Pour l'essayer : ouvrir <https://python.steami.cc>, choisir « Simulateur », coller le programme et
+cliquer sur « Essayer ». Dans l'onglet « Capteurs », sous « Modules Jacdac », choisir « + Ajouter »,
+puis « Ouvrir un fichier… ». Le programme affiche la valeur du curseur.
+
+- Un module a un ou plusieurs **services**. Un service est une fonction du module : mesurer une
+  température, tourner un moteur, jouer un son.
+- Un service a des **registres**. Un registre est une case qui contient une valeur. L'extension y met
+  la température, le programme la lit.
+- La carte simulée répond seule au programme, avec la dernière valeur donnée. L'extension n'a pas à
+  répondre à chaque lecture.
+
+La classe `Thermometre` est nécessaire parce que la bibliothèque n'a pas ce module. Elle est
+expliquée [plus bas](#la-classe-python-du-programme).
+
+### D'après la norme, pas d'après le module
+
+Les noms, les numéros, les formats et les premières valeurs viennent de la
+[norme publique Jacdac](https://github.com/microsoft/jacdac), et **non de mesures faites sur un vrai
+module**. Un module du commerce peut ne pas avoir tous les registres facultatifs, répondre plus
+lentement, ou s'écarter de la norme. Un programme qui marche au simulateur reste donc à essayer avec
+le module.
+
+L'éditeur connaît 106 services. Le fichier [servicesJacdac.json](../outils/servicesJacdac.json) les
+donne tous. Chacun est expliqué, en anglais, dans la
+[documentation de Jacdac](https://jacdac.github.io/jacdac-docs/services/servo/). Dans le fichier, une
+ligne se lit ainsi :
+
+```
+["rw", "angle", 2, "i16.16", false]
+```
+
+- `rw` : un registre que le programme lit et écrit. `ro` et `const` : il peut seulement le lire.
+  `command` : une commande. `event` : un évènement.
+- Puis le nom, le numéro, et le [format](#les-formats) de la valeur.
+- `true` à la fin : le registre est facultatif. Une valeur de plus est la première valeur ; sans elle,
+  c'est zéro ou `false`.
+
+### Recevoir ce que le programme écrit : un servomoteur
+
+```js
+export default {
+  interface: 2,
+  nom: 'Servo',
+  branchements: ['jacdac'],
+  utile: { modules: ['jacdac'] },
+  demarrer({ jacdac, panneau }) {
+    const module = jacdac.brancher({
+      services: [{ service: 'servo', valeurs: { min_angle: 0, max_angle: 180 } }],
+    });
+    const servo = module.services[0];
+
+    panneau.decrire([
+      {
+        type: 'cadran',
+        id: 'bras',
+        nom: 'Bras',
+        min: 0,
+        max: 180,
+        unite: '°',
+        vitesse: 400,
+        repos: true,
+      },
+    ]);
+
+    function montrer() {
+      panneau.changer('bras', { valeur: servo.lire('angle'), repos: !servo.lire('enabled') });
+    }
+    servo.surEcriture('angle', montrer);
+    servo.surEcriture('enabled', montrer);
+    module.surBranchement((branche) => {
+      if (branche) montrer();
+      else panneau.changer('bras', { repos: true });
+    });
+  },
+};
+```
+
+Un programme qui fait tourner le bras :
+
+```python
+from struct import pack
+from time import sleep_ms
+
+from jacdac import Module, Service
+
+
+class ServiceServo(Service):
+    CLASS = 0x12FC9103
+
+
+class Servo(Module):
+    _SERVICES = (ServiceServo,)
+    _NAME = "Servo"
+
+    def set_angle(self, angle):
+        if self._bind():
+            self._services[0].set(0x02, pack("<i", int(angle * 65536)))
+            self._services[0].set(0x01, b"\x01")
+
+
+servo = Servo()
+
+while True:
+    for angle in (0, 90, 180, 90):
+        servo.set_angle(angle)
+        sleep_ms(1000)
+```
+
+### Les registres
+
+**`service.changer(nom, valeur)`** donne une valeur à un registre. Le programme la lira.
+**`service.lire(nom)`** donne la valeur que le programme lira : la dernière donnée par `changer`, ou
+écrite par le programme.
+
+```js
+servo.changer('angle', 90);
+assert.equal(servo.lire('angle'), 90);
+```
+
+Une valeur est arrondie à ce que son format contient : `lire` peut donner `0.50000763` après
+`changer` avec `0.5`. Donner la valeur déjà là ne fait rien.
+
+**`service.surEcriture(nom, fn)`** appelle `fn(valeur)` quand le programme écrit ce registre. Il faut
+que le programme puisse l'écrire (`rw`). Une seule fonction par registre : la dernière donnée
+remplace la précédente.
+
+```js
+servo.surEcriture('angle', (degres) => panneau.changer('bras', { valeur: degres }));
+```
+
+**Les registres facultatifs**, et ceux qui contiennent un texte, n'existent que si `valeurs` les
+donne, au moment de brancher :
+
+```js
+const autre = jacdac.brancher({
+  nom: 'Bras de la grue',
+  services: [{ service: 'servo', valeurs: { instance_name: 'grue', actual_angle: 0 } }],
+});
+autre.services[0].changer('actual_angle', 12.5);
+```
+
+### Les commandes et les évènements
+
+Une **commande** est un ordre du programme, comme « jouer une note ». Un **évènement** est envoyé par
+le module, comme « le bouton est appuyé ».
+
+**`service.surCommande(nom, fn)`** appelle `fn` à chaque commande reçue. `fn` reçoit une seule valeur :
+un tableau quand le format en a plusieurs, rien quand il n'en a pas. Une seule fonction par commande.
+
+```js
+const [buzzer] = jacdac.brancher({ nom: 'Buzzer', services: ['buzzer'] }).services;
+buzzer.surCommande('play_tone', ([periode, actif, duree]) => {
+  panneau.changer('etat', { texte: `${Math.round(1000000 / periode)} Hz, ${duree} ms` });
+});
+```
+
+**`service.envoyer(nom, ...valeurs)`** envoie un évènement, avec ses valeurs l'une après l'autre.
+
+```js
+const [bouton] = jacdac.brancher({ nom: 'Bouton', services: ['button'] }).services;
+bouton.changer('pressure', 1);
+bouton.envoyer('down');
+bouton.changer('pressure', 0);
+bouton.envoyer('up', 250); // appuyé pendant 250 ms
+```
+
+### Décrire le module
+
+`jacdac.brancher` reçoit :
+
+- **`services`** : de 1 à 8. Chacun est un nom, `'servo'`, ou `{ service: 'servo', valeurs: { … } }`
+  avec ses premières valeurs ;
+- **`nom`**, facultatif : celui que voit l'élève, 40 caractères au plus. Sans lui, c'est celui de
+  l'extension ;
+- **`produit`**, facultatif : le numéro de produit du vrai module, s'il est connu ;
+- **`appareils`**, facultatif : rarement utile. Un module du commerce peut se présenter sur le câble
+  comme plusieurs appareils identiques, de 1 à 16.
+
+Une faute de frappe est une erreur, avec les noms possibles :
+`service inconnu, « servoo » : servo ?`.
+
+### Débrancher et rebrancher
+
+L'élève a un bouton « Débrancher » pour chaque module. L'extension peut faire de même, avec
+**`module.debrancher()`** et **`module.rebrancher()`**.
+
+**`module.surBranchement(fn)`** appelle `fn(false)` quand le module est débranché, et `fn(true)` quand
+il est rebranché, par l'élève ou par l'extension.
+
+```js
+module.surBranchement((branche) => {
+  panneau.changer('etat', { texte: branche ? 'Branché' : 'Débranché' });
+});
+module.debrancher();
+module.rebrancher();
+```
+
+- Un module rebranché retrouve ses **premières valeurs**, celles de `jacdac.brancher`. Ce que
+  `changer` avait donné depuis est perdu, comme quand un vrai module n'est plus alimenté. Quand
+  `fn(true)` est appelée, elles sont en place : y rappeler `changer` si besoin.
+- Un module débranché ne reçoit rien, et ses évènements sont perdus.
+- `jacdac.brancher` n'appelle pas `fn` : le module est branché dès le départ.
+- « Relancer » redonne aux modules leurs premières valeurs. Un module que l'élève a débranché le
+  reste : `fn(false)` est alors appelée au départ.
+
+### Plusieurs modules
+
+Appeler `jacdac.brancher` une fois par module. Chacun a son nom et son bouton « Débrancher ».
+
+```js
+for (const nom of ['Bras gauche', 'Bras droit']) {
+  const { services } = jacdac.brancher({ nom, services: ['servo'] });
+  services[0].surEcriture('angle', (degres) => console.log(nom, degres));
+}
+```
+
+Dans le programme, `Servo(0)` est le premier, `Servo(1)` le second, dans l'ordre de
+`jacdac.brancher`.
+
+Un seul module peut aussi avoir deux fois le même service : un boîtier avec deux moteurs s'écrit
+`services: ['servo', 'servo']`.
+
+### Les formats
+
+Le format d'un registre, d'une commande ou d'un évènement dit quelle valeur il contient, et sur
+combien d'octets.
+
+| Format                    | Valeur dans l'extension                                    |
+| ------------------------- | ---------------------------------------------------------- |
+| `u8`, `u16`, `u32`, `u64` | un entier positif, de 8 à 64 bits                          |
+| `i8`, `i16`, `i32`, `i64` | un entier, positif ou négatif                              |
+| `i16.16`, `u22.10`…       | un nombre à virgule, avec tant de bits après la virgule    |
+| `u0.8`, `u0.16`           | un nombre de 0 à 1                                         |
+| `i1.15`                   | un nombre de -1 à 1                                        |
+| `f32`, `f64`              | un nombre à virgule                                        |
+| `bool`                    | `true` ou `false`                                          |
+| `s`, `z`, `s[4]`          | un texte ; `s[4]` : 4 octets au plus                       |
+| `b`, `b[2]`               | un `Uint8Array` ; `b[2]` : exactement 2 octets             |
+| `u16 u16`                 | plusieurs valeurs : un tableau, `[1, 2]`                   |
+| `r: u8 u8`                | une suite qui se répète : un `Uint8Array`, à lire soi-même |
+
+`s` et `b`, sans taille, ne sont possibles qu'à la fin. Un nombre trop grand est une erreur, qui
+donne les bornes : `angle : 40000 est hors du format, de -32768 à 32767.9999`.
+
+Les octets sont utiles pour écrire la classe Python :
+
+| Format    | Valeur   | Octets        | Dans le programme              |
+| --------- | -------- | ------------- | ------------------------------ |
+| `i16.16`  | `90`     | `00 00 5a 00` | `pack("<i", int(90 * 65536))`  |
+| `i16.16`  | `-45`    | `00 00 d3 ff` | `pack("<i", int(-45 * 65536))` |
+| `u22.10`  | `20.5`   | `00 52 00 00` | `pack("<I", int(20.5 * 1024))` |
+| `u0.16`   | `1`      | `ff ff`       | `pack("<H", int(1 * 65535))`   |
+| `u0.8`    | `0.4`    | `66`          | `pack("<B", int(0.4 * 255))`   |
+| `i1.15`   | `-1`     | `00 80`       | `pack("<h", int(-1 * 32768))`  |
+| `bool`    | `true`   | `01`          | `b"\x01"`                      |
+| `u8`      | `200`    | `c8`          | `pack("<B", 200)`              |
+| `f32`     | `1.5`    | `00 00 c0 3f` | `pack("<f", 1.5)`              |
+| `u16 u16` | `[1, 2]` | `01 00 02 00` | `pack("<HH", 1, 2)`            |
+| `s`       | `'é'`    | `c3 a9`       | `"é".encode()`                 |
+
+Une écriture trop courte du programme est complétée par des zéros ; trop longue, elle est coupée.
+
+### La classe Python du programme
+
+La bibliothèque `jacdac` a une classe pour chaque module du kit A, comme `LightSensor`. Pour un autre
+module, le programme écrit la sienne, comme `Thermometre` et `Servo` plus haut. Il en faut deux :
+
+1. **Une classe `Service`**, avec `CLASS`, le numéro du service. C'est le premier nombre sous son nom
+   dans [servicesJacdac.json](../outils/servicesJacdac.json) : `318542083` pour `servo`, soit
+   `0x12FC9103`.
+2. **Une classe `Module`**, avec `_SERVICES`, la liste de ses services, et `_NAME`, le nom écrit dans
+   le message quand le module n'est pas branché.
+
+Dans ses méthodes :
+
+- `self._bind()` cherche le module, et donne `False` s'il n'est pas branché. L'appeler d'abord ;
+- `self._services[0].get(numero)` lit un registre : des octets, ou `None` sans réponse ;
+- `self._services[0].set(numero, octets)` écrit un registre ;
+- `self._services[0].command(numero, octets)` envoie une commande.
+
+Par exemple, pour jouer un son :
+
+```python
+from struct import pack
+
+from jacdac import Module, Service
+
+
+class ServiceBuzzer(Service):
+    CLASS = 0x1B57B1D7
+
+
+class Buzzer(Module):
+    _SERVICES = (ServiceBuzzer,)
+    _NAME = "Buzzer"
+
+    def play(self, frequence, duree_ms):
+        if self._bind():
+            periode = 1000000 // frequence
+            octets = pack("<HHH", periode, periode // 2, duree_ms)
+            self._services[0].command(0x80, octets)
+
+
+Buzzer().play(440, 500)
+```
+
+La même classe marche avec un vrai module, si le module suit la norme.
+
+Recevoir un évènement demande quelques lignes de plus : prendre pour modèle
+[jacdac_keycapbutton.py](https://github.com/steamicc/micropython-steami-lib/blob/main/lib/jacdac/jacdac_keycapbutton.py).
+
+Quand un module a deux fois le même service, la bibliothèque donne deux fois le premier. Ajouter
+alors dans la classe du module :
+
+```python
+    def _configure(self):
+        self._services[1]._index = self._services[0]._index + 1
+```
+
+### Un service à soi
+
+Pour un module que la norme ne connaît pas, décrire le service soi-même, avec `classe`, son numéro :
+
+```js
+const [station] = jacdac.brancher({
+  nom: 'Station de recharge',
+  services: [
+    {
+      classe: 0x1abcdef0,
+      registres: {
+        niveau: { numero: 0x101, format: 'u0.16', valeur: 0.5 },
+        seuil: { numero: 0x80, format: 'u8', valeur: 20, ecriture: true },
+      },
+      commandes: {
+        sonner: { numero: 0x80 },
+        clignoter: { numero: 0x81, format: 'u8 u16' },
+      },
+      evenements: {
+        pleine: { numero: 0x01 },
+      },
+    },
+  ],
+}).services;
+
+station.surEcriture('seuil', (seuil) => panneau.changer('lue', { valeur: seuil }));
+station.surCommande('clignoter', ([fois, duree]) => console.log(fois, duree));
+station.changer('niveau', 1);
+station.envoyer('pleine');
+```
+
+- `registres` est obligatoire, même vide (`{}`). `commandes` et `evenements` sont facultatifs.
+- Un registre a un `numero`, de 0 à `0xfff`, et un `format`. Sans `valeur`, il commence à zéro. Avec
+  `ecriture: true`, le programme peut l'écrire.
+- Une commande a un `numero` de 0 à `0xfff`, un évènement de 0 à 255. Sans `format`, ils n'ont pas de
+  valeur.
+- `classe` est au choix, mais doit être la même dans le programme. Éviter celles de
+  [servicesJacdac.json](../outils/servicesJacdac.json).
+
+### Les limites de Jacdac
+
+- Un module a 8 services au plus, un service 40 registres, 40 commandes et 40 évènements, une valeur
+  236 octets.
+- La carte simulée accepte 16 modules d'extensions en tout, avec ceux des autres extensions.
+- **Les écritures arrivent par groupes**, un toutes les 50 ms au plus ; la première arrive aussitôt.
+  D'un registre écrit plusieurs fois entre-temps, seule la dernière valeur arrive. L'aiguille d'un
+  servo suit donc bien, mais compter les écritures n'est pas possible.
+- **Les commandes** arrivent dans les mêmes groupes, dans l'ordre. Aucune n'est perdue.
+- Dans un même groupe, `panneau.changer` peut être appelée souvent : les changements d'un contrôle se
+  réunissent, jusqu'à 64 changements répétés. Un programme qui envoie plus de 1 300 commandes par
+  seconde peut faire dépasser cette limite, et arrêter une extension qui change son panneau à
+  chacune.
+- 64 évènements au plus attendent que la carte les lise. Au-delà, les plus anciens sont perdus.
+
 ## Le programme
 
 Une extension ne voit pas le programme de l'élève. **`programme.suivreAppel(nom, fn)`** lui donne
@@ -304,7 +815,8 @@ programme.suivreAppel('set_group', (n) => {
 ## L'essayer sans l'éditeur
 
 `outils/fausse-api.mjs` de ce dépôt remplace le simulateur dans un essai `node:test` : il joue
-l'élève, le programme et les autres cartes.
+l'élève, le programme et les autres cartes. Pour s'en servir ailleurs, copier aussi
+`fausse-jacdac.mjs`, `servicesJacdac.json` et `LICENSE-jacdac`, du même dossier.
 
 ```js
 const api = creerFausseApi();
@@ -327,3 +839,24 @@ await lien.suivre('181a', '2a6e', (octets) => console.log(octets));
 carte.changer('181a', '2a6e', Uint8Array.of(2)); // fn reçoit [2]
 carte.partir(); // surDepart est appelée
 ```
+
+Pour un module Jacdac, donner l'extension à `creerFausseApi` : ses `branchements` sont lus dedans.
+
+```js
+const api = creerFausseApi(extension);
+extension.demarrer(api);
+api.essai.ecrire(0, 0, 'angle', 90); // le programme écrit : module 0, service 0
+assert.equal(api.essai.controle('bras').valeur, 90);
+assert.equal(api.essai.lire(0, 0, 'angle'), 90); // ce que le programme lit
+api.essai.brancher(0, false); // l'élève débranche le module
+assert.equal(api.essai.controle('bras').repos, true);
+```
+
+- Les modules et les services se comptent à partir de 0, dans l'ordre de l'extension.
+- `api.essai.commander(0, 0, 'play_tone', [2272, 1136, 500])` envoie une commande du programme.
+- `api.essai.evenements` donne les évènements envoyés : `[{ module, service, nom, valeur }]`.
+- `api.essai.modules` donne les modules : `[{ nom, produit, appareils, branche, services }]`.
+- Quand le module est débranché, `lire` donne `null`, comme le `None` du programme.
+
+Ici, chaque écriture arrive seule, aussitôt. Dans l'éditeur, elles viennent par groupes. « Relancer »
+n'est pas simulé.

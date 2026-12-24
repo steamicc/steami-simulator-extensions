@@ -5,6 +5,9 @@ Des appareils virtuels pour le simulateur de l'éditeur MicroPython de la carte 
 utilise la radio ou le Bluetooth, et parlent avec lui comme le ferait un vrai appareil posé à côté
 de la carte.
 
+Une extension peut aussi être un module Jacdac, branché sur la carte simulée :
+[docs/interface.md](docs/interface.md#des-modules-jacdac).
+
 | Appareil                                                      | Pour                                                                   |
 | ------------------------------------------------------------- | ---------------------------------------------------------------------- |
 | [Carte radio](extensions/carte-radio/README.md)               | un programme qui utilise `steami.Radio`, sans deuxième carte           |
@@ -33,6 +36,8 @@ extensions/<id>/extension.mjs     l'extension
 extensions/<id>/*.test.mjs        ses essais
 extensions/<id>/README.md         à quoi elle sert
 outils/fausse-api.mjs             le simulateur sans l'éditeur, pour les essais
+outils/fausse-jacdac.mjs          ses modules Jacdac
+outils/servicesJacdac.json        les services de la norme Jacdac, la même table que l'éditeur
 modele/                           une extension à copier, hors du catalogue
 docs/creer-une-extension.md       le tutoriel
 docs/interface.md                 la référence
@@ -53,7 +58,8 @@ Pour essayer ce dépôt dans une copie locale de
 
 1. Créer `extensions/<id>/` avec `extension.mjs`, au moins un essai et un `README.md`.
 2. L'inscrire dans `catalogue.json` : `id`, `nom`, et `utile` (les classes de `steami`, les modules ou
-   les fonctions qui font dire au menu « utile pour ce programme »), comme dans l'extension.
+   les fonctions qui font dire au menu « utile pour ce programme »), comme dans l'extension. Avec
+   `interface: 2`, y répéter aussi ses `branchements`.
 3. Ajouter son nom aux scopes de `commitlint.config.js`.
 
 ### Publier
@@ -67,3 +73,6 @@ cette archive (version et sha256) et un robot suit les releases.
 ## Licence
 
 [GPL-3.0-or-later](LICENSE)
+
+`outils/servicesJacdac.json` vient de [Jacdac](https://github.com/microsoft/jacdac), sous licence MIT
+([outils/LICENSE-jacdac](outils/LICENSE-jacdac)).

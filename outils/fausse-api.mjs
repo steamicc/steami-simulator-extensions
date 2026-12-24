@@ -16,6 +16,16 @@
 //     '181a': { '2a6e': { lire: true, suivre: true, valeur: Uint8Array.of(1) } } });
 //   carte.changer('181a', '2a6e', Uint8Array.of(2));   // sa valeur change
 //   carte.partir();                               // son programme s'arrête
+//
+// Avec le branchement jacdac (fausse-jacdac.mjs) :
+//
+//   const api = creerFausseApi(extension);        // les branchements que l'extension demande
+//   extension.demarrer(api);
+//   api.essai.ecrire(0, 0, 'angle', 90);          // le programme écrit un registre
+//   api.essai.lire(0, 0, 'angle');                // ce qu'il y lit
+//   api.essai.brancher(0, false);                 // l'élève débranche le module
+
+import { creerFausseJacdac } from './fausse-jacdac.mjs';
 
 const DONNEES_MAX = 31;
 const ECRITURE_MAX = 253;
@@ -132,14 +142,39 @@ const MELANGE =
 // Un appareil muet plus longtemps est entendu comme un nouveau.
 const SILENCE_MS = 3000;
 
-const VALEURS = { champ: '', choix: '', nombre: 0, curseur: 0, groupe: false };
+// La valeur d'un contrôle qui n'en dit pas ; ceux de BORNES sont à leur minimum.
+const VALEURS = { champ: '', choix: '', groupe: false };
+const BORNES = ['nombre', 'curseur', 'cadran'];
 
-// adresseCarte : celle de la carte de l'onglet. air : creerAir(), pour plusieurs appareils.
+const BRANCHEMENTS = ['radio', 'jacdac'];
+
+// Ceux que l'extension reçoit, comme dans l'éditeur.
+function branchementsDe({ version, branchements }) {
+  if (version === 1) return ['radio'];
+  if (branchements === undefined) {
+    if (version === undefined) return ['radio'];
+    throw new Error("branchements manque : ['radio']");
+  }
+  for (const nom of branchements) {
+    if (BRANCHEMENTS.includes(nom)) continue;
+    throw new Error(`branchement inconnu, « ${nom} » : ${BRANCHEMENTS.join(', ')} sont possibles`);
+  }
+  return branchements;
+}
+
+// interface, nom, branchements : ceux de l'extension. creerFausseApi(extension) les prend d'elle ;
+// sans eux, la radio seule. adresseCarte : celle de la carte de l'onglet. air : creerAir(), pour
+// plusieurs appareils.
 export function creerFausseApi({
+  interface: version,
+  nom: nomExtension = 'Extension',
+  branchements,
   adresse = nouvelleAdresse(),
   adresseCarte = nouvelleAdresse(),
   air = creerAir(),
 } = {}) {
+  const demandes = branchementsDe({ version, branchements });
+  const jacdac = demandes.includes('jacdac') ? creerFausseJacdac({ nom: nomExtension }) : null;
   const controles = new Map();
   const annonces = [];
   const suivis = new Map();
@@ -178,7 +213,9 @@ export function creerFausseApi({
     for (const { contenu, options, ...champs } of liste) {
       if (champs.id !== undefined) {
         if (controles.has(champs.id)) throw new Error(`deux contrôles « ${champs.id} »`);
-        const c = { valeur: VALEURS[champs.type], erreur: null, visible: true, ...champs };
+        const valeur = BORNES.includes(champs.type) ? (champs.min ?? 0) : VALEURS[champs.type];
+        const c = { valeur, erreur: null, visible: true, ...champs };
+        if (champs.type === 'cadran') c.repos ??= false;
         if (champs.type === 'groupe') c.valeur = champs.ouvert ?? false;
         if (champs.type === 'journal') c.messages = [];
         if (champs.type === 'choix') choisir(c);
@@ -279,7 +316,7 @@ export function creerFausseApi({
     if ((emission && !trame) || surAnnonce) throw new Error(MELANGE);
   }
 
-  return {
+  const api = {
     radio: {
       adresse,
       nom: `STeaMi-${adresse.replaceAll(':', '').slice(-4).toUpperCase()}`,
@@ -423,4 +460,12 @@ export function creerFausseApi({
       fermer: taire,
     },
   };
+  if (!demandes.includes('radio')) delete api.radio;
+  if (jacdac) {
+    api.jacdac = jacdac.api;
+    // modules, evenements, ecrire, lire, commander, brancher. Pas une simple copie : modules se lit
+    // à chaque fois.
+    Object.defineProperties(api.essai, Object.getOwnPropertyDescriptors(jacdac.essai));
+  }
+  return api;
 }
