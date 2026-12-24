@@ -1,5 +1,6 @@
 {
-  "version": 1,
+  "version": 2,
+  "branchements": ["jacdac", "radio"],
   "radio": [
     "adresse",
     "adresseCarte",
@@ -15,8 +16,12 @@
   "panneau": ["ajouter", "changer", "decrire", "lire"],
   "programme": ["suivreAppel"],
   "lien": ["adresse", "ecrire", "fermer", "lire", "services", "suivre", "surDepart"],
+  "jacdac": ["brancher"],
+  "module": ["debrancher", "rebrancher", "services", "surBranchement"],
+  "service": ["changer", "envoyer", "lire", "surCommande", "surEcriture"],
   "controles": [
     "bouton",
+    "cadran",
     "champ",
     "choix",
     "curseur",
@@ -52,5 +57,28 @@
       "valeur": "xxxxxxxxxxxxxxxxxxxxxxxxx",
       "octets": "0209531bff0278787878787878787878787878787878787878787878787878"
     }
+  ],
+  "formats": [
+    { "format": "i16.16", "valeur": 90, "octets": "00005a00" },
+    { "format": "i16.16", "valeur": 45.5, "octets": "00802d00" },
+    { "format": "i16.16", "valeur": -45, "octets": "0000d3ff" },
+    { "format": "u0.16", "valeur": 1, "octets": "ffff" },
+    { "format": "u0.8", "valeur": 0.4, "octets": "66" },
+    { "format": "i1.15", "valeur": 1, "octets": "ff7f" },
+    { "format": "i1.15", "valeur": -1, "octets": "0080" },
+    { "format": "u22.10", "valeur": 20.5, "octets": "00520000" },
+    { "format": "bool", "valeur": true, "octets": "01" },
+    { "format": "u8", "valeur": 200, "octets": "c8" },
+    { "format": "i8", "valeur": -2, "octets": "fe" },
+    { "format": "u64", "valeur": 1000000000000, "octets": "0010a5d4e8000000" },
+    { "format": "i64", "valeur": -2, "octets": "feffffffffffffff" },
+    { "format": "f32", "valeur": 1.5, "octets": "0000c03f" },
+    { "format": "f64", "valeur": -1.5, "octets": "000000000000f8bf" },
+    { "format": "u16 u16", "valeur": [1, 2], "octets": "01000200" },
+    { "format": "s", "valeur": "é", "octets": "c3a9" },
+    { "format": "s[4]", "valeur": "é", "octets": "c3a90000" },
+    { "format": "z s", "valeur": ["a", "b"], "octets": "610062" },
+    { "format": "b[2]", "valeur": { "octets": [1, 2] }, "octets": "0102" },
+    { "format": "r: u8 u8", "valeur": { "octets": [1, 2, 3, 4] }, "octets": "01020304" }
   ]
 }

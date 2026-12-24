@@ -20,12 +20,47 @@ test('un dossier par extension, tous dans le catalogue', () => {
   );
 });
 
-for (const { id, nom, utile = {} } of CATALOGUE) {
+// Chacune a sa version : une extension de l'interface 1 marche encore, sans changement. À partir de
+// la 2, elle dit ses branchements, et le catalogue les répète pour le menu de l'éditeur.
+function verifierVersion(extension, { branchements }) {
+  const { interface: version } = extension;
+  assert.ok(Number.isInteger(version) && version >= 1, `interface ${version}`);
+  assert.ok(version <= INTERFACE.version, `interface ${version}, ${INTERFACE.version} au plus`);
+  if (version === 1) {
+    assert.equal(extension.branchements, undefined, 'l’interface 1 n’a pas de branchements');
+    assert.equal(branchements, undefined, 'catalogue.json : l’interface 1 n’a pas de branchements');
+    return;
+  }
+  assert.ok(extension.branchements?.length > 0, 'branchements manque');
+  assert.deepEqual(extension.branchements, branchements, 'branchements de catalogue.json');
+  for (const nom of branchements) assert.ok(INTERFACE.branchements.includes(nom), nom);
+}
+
+test('la version et les branchements d’une extension', () => {
+  const radio = { interface: 2, branchements: ['radio'] };
+  verifierVersion({ interface: 1 }, {});
+  verifierVersion(radio, { branchements: ['radio'] });
+  verifierVersion({ interface: 2, branchements: ['jacdac'] }, { branchements: ['jacdac'] });
+  for (const [extension, entree, motif] of [
+    [{}, {}, /interface undefined/],
+    [{ ...radio, interface: 3 }, { branchements: ['radio'] }, /interface 3, 2 au plus/],
+    [{ interface: 1 }, { branchements: ['radio'] }, /catalogue.json : l’interface 1/],
+    [{ ...radio, interface: 1 }, {}, /^AssertionError.*l’interface 1/],
+    [{ interface: 2 }, {}, /branchements manque/],
+    [radio, {}, /branchements de catalogue/],
+    [radio, { branchements: ['radio', 'jacdac'] }, /branchements de catalogue/],
+    [{ interface: 2, branchements: ['wifi'] }, { branchements: ['wifi'] }, /wifi/],
+  ]) {
+    assert.throws(() => verifierVersion(extension, entree), motif);
+  }
+});
+
+for (const { id, nom, utile = {}, ...reste } of CATALOGUE) {
   test(`${id} : un seul fichier, le nom et l’utilité du catalogue, un README`, async () => {
     assert.match(id, /^[a-z0-9]+(-[a-z0-9]+)*$/);
     const chemin = `extensions/${id}/extension.mjs`;
     const { default: extension } = await import(new URL(chemin, RACINE));
-    assert.equal(extension.interface, INTERFACE.version);
+    verifierVersion(extension, reste);
     assert.equal(extension.nom, nom);
     assert.deepEqual(extension.utile ?? {}, utile);
     assert.equal(typeof extension.demarrer, 'function');
@@ -37,11 +72,14 @@ for (const { id, nom, utile = {} } of CATALOGUE) {
 }
 
 test('la fausse api et la documentation ont tout ce que dit interface.json', async () => {
-  const api = creerFausseApi();
+  const api = creerFausseApi({ branchements: INTERFACE.branchements });
   api.essai.poserCarte({});
   api.lien = await api.radio.connecter(api.radio.adresseCarte);
+  api.module = api.jacdac.brancher({ services: ['servo'] });
+  [api.service] = api.module.services;
+  assert.deepEqual(INTERFACE.branchements, ['jacdac', 'radio']);
   const doc = lire('docs/interface.md');
-  for (const partie of ['radio', 'panneau', 'programme', 'lien']) {
+  for (const partie of ['radio', 'panneau', 'programme', 'lien', 'jacdac', 'module', 'service']) {
     assert.deepEqual(Object.keys(api[partie]).sort(), INTERFACE[partie], partie);
     for (const nom of INTERFACE[partie]) assert.ok(doc.includes(`${partie}.${nom}`), nom);
   }
