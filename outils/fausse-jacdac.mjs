@@ -8,9 +8,10 @@
 // changer avec lui. servicesJacdac.json est sa table des services, tirée de la norme Jacdac
 // (https://github.com/microsoft/jacdac, licence MIT : LICENSE-jacdac).
 //
-// Ce qui n'est pas simulé : les groupes de 50 ms (ici, chaque écriture arrive seule, aussitôt), une
-// écriture du programme qui croise un changement de l'extension, « Relancer », et la limite de 100
-// messages par seconde, que chaque changer() et chaque envoyer() d'un service compte.
+// Ce qui n'est pas simulé : les groupes de 50 ms (ici, chaque écriture arrive seule, aussitôt), les
+// changer() d'une même fonction qui partent ensemble (ici, chacun est lu aussitôt), une écriture du
+// programme qui croise un changement de l'extension, « Relancer », et la limite de 100 messages par
+// seconde.
 import { readFileSync } from 'node:fs';
 
 const LIMITES = { appareils: 16, services: 8, registres: 40, octets: 236, numero: 0xfff, nom: 40 };

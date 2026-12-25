@@ -65,7 +65,7 @@ Ce qui change de l'interface 1 à la 2 :
 - `branchements` est obligatoire. L'interface 1 ne le lit pas : elle donne toujours la radio, et rien
   d'autre.
 - `panneau.changer()` ne montre plus son résultat aussitôt, mais quand la fonction en cours rend la
-  main. Voir [Changer le panneau avant un long calcul](#changer-le-panneau-avant-un-long-calcul).
+  main. `service.changer()` fait de même. Voir [Changer le panneau avant un long calcul](#changer-le-panneau-avant-un-long-calcul).
 
 L'éditeur montre un module Jacdac sous la carte, dans « Modules Jacdac », quand le programme importe
 `jacdac` (dans l'onglet « Capteurs », s'il y a des onglets). Un appareil radio est dans l'onglet
@@ -213,6 +213,8 @@ panneau.changer('etat', { texte: 'Calcul en cours…' });
 await new Promise((suite) => setTimeout(suite)); // la phrase s'affiche ici
 panneau.changer('etat', { texte: 'Terminé' });
 ```
+
+Il en va de même pour les [registres](#les-registres) d'un module Jacdac.
 
 ## Des valeurs par radio
 
@@ -533,7 +535,9 @@ while True:
 
 ### Les registres
 
-**`service.changer(nom, valeur)`** donne une valeur à un registre. Le programme la lira.
+**`service.changer(nom, valeur)`** donne une valeur à un registre. Le programme la lira quand la
+fonction en cours se termine ou attend. D'un registre changé deux fois avant cela, il ne voit que la
+dernière valeur ; un évènement envoyé entre les deux les sépare.
 **`service.lire(nom)`** donne la valeur que le programme lira : la dernière donnée par `changer`, ou
 écrite par le programme.
 
@@ -843,12 +847,11 @@ while True:
   D'un registre écrit plusieurs fois entre-temps, seule la dernière valeur arrive. L'aiguille d'un
   servo suit donc bien, mais compter les écritures n'est pas possible.
 - **Les commandes** arrivent dans les mêmes groupes, dans l'ordre. Aucune n'est perdue.
-- **Chaque `service.changer` avec une nouvelle valeur, chaque `service.envoyer` et chaque
-  `panneau.ajouter` est un message**, et il y en a [100 par seconde](#ce-qui-est-possible-et-ce-qui-ne-lest-pas)
-  au plus. Une extension qui répond ainsi à chaque commande n'en suit que quelques dizaines par
-  seconde ; au-delà, elle est arrêtée.
-- `panneau.changer`, seule, coûte moins : dans un groupe, les changements répétés se réunissent,
-  jusqu'à 64 pour tous les contrôles ensemble. Une extension qui change un seul contrôle à chaque
+- **Chaque `service.envoyer` et chaque `panneau.ajouter` est un message**, et il y en a
+  [100 par seconde](#ce-qui-est-possible-et-ce-qui-ne-lest-pas) au plus. Une extension qui répond ainsi
+  à chaque commande n'en suit que quelques dizaines par seconde ; au-delà, elle est arrêtée.
+- `service.changer` et `panneau.changer` coûtent moins : dans un groupe, les changements répétés se
+  réunissent, jusqu'à 64 pour tous les registres ensemble, et 64 pour tous les contrôles. Une extension qui change un seul contrôle à chaque
   commande en suit environ 1 300 par seconde ; avec deux contrôles, environ 650.
 - 64 évènements au plus attendent que la carte les lise. Au-delà, les plus anciens sont perdus.
 
@@ -871,8 +874,9 @@ programme.suivreAppel('set_group', (n) => {
   console du navigateur).
 - Ni la page, ni Internet, ni `import` : tout est dans le fichier.
 - 256 Ko au plus pour le fichier, 40 contrôles, 100 messages par seconde en moyenne vers l'éditeur
-  (`changer`, `ajouter`, `annoncer`, `envoyer`…). Une carte peut envoyer plus vite que cela : ne pas
-  appeler `ajouter` ou `changer` à chaque valeur suivie, mais quelques fois par seconde.
+  (`changer`, `ajouter`, `annoncer`, `envoyer`…). Avec `interface: 2`, les `changer` d'une même
+  fonction comptent ensemble. Une carte peut envoyer plus vite que cela : ne pas appeler `ajouter` ou
+  `changer` à chaque valeur suivie, mais quelques fois par seconde.
 - Une extension qui a une erreur, ou qui ne répond plus pendant quelques secondes (une boucle sans
   fin), est arrêtée. Sa ligne dans l'éditeur donne le message et le numéro de la ligne, avec un
   bouton « Relancer ».
