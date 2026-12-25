@@ -267,9 +267,11 @@ test('un bouton tenu : appuyé, puis relâché', async () => {
   await assert.rejects(essai.agir('appui'), {
     message: 'le contrôle « appui » attend true ou false, pas undefined',
   });
-  assert.throws(() => panneau.decrire([{ type: 'touche', id: 'a' }]), {
-    message: '« a », nom manque',
-  });
+  for (const type of ['touche', 'leds']) {
+    assert.throws(() => panneau.decrire([{ type, id: 'a', nombre: 8 }]), {
+      message: '« a », nom manque',
+    });
+  }
 });
 
 test('un bouton tenu, puis caché : il se relâche encore', async () => {
@@ -338,6 +340,7 @@ test('les LED : leurs octets gardés entiers, leur luminosité entre 0 et 1', ()
   valeur[0] = 9; // le panneau a sa copie
   panneau.changer('a', { nombre: 1 });
   assert.deepEqual(montre(), ['bande', 1, [1, 2, 3, 4, 5, 6], 0]);
+  assert.equal(panneau.lire('a'), valeur, 'le tableau donné par l’extension');
   assert.throws(() => panneau.changer('a', { forme: 'anneau', nombre: 25 }), {
     message: '« a », nombre : un entier de 1 à 24 est attendu, pas 25',
   });
