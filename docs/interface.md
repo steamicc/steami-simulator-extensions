@@ -1035,7 +1035,8 @@ node --test
 
 - `await api.essai.agir(id, valeur)` joue l'élève : il règle un contrôle. Pour un bouton, sans valeur :
   `agir('alerte')`. Une `touche` s'appuie avec `agir('appui', true)`, et se relâche avec
-  `agir('appui', false)`.
+  `agir('appui', false)`. L'éditeur relâche seul un bouton que l'extension cache pendant l'appui ; dans
+  un essai, le faire soi-même avec `agir('appui', false)`.
 - `api.essai.controle(id)` donne ce que le panneau montre : `controle('etat').texte`.
 
 `api.essai.entendreValeur('CARTE', 1)` joue la carte qui annonce une valeur, et
