@@ -33,7 +33,9 @@ export default {
 - `nom` : celui de l'appareil dans l'éditeur, 40 caractères au plus.
 - `utile`, facultatif : `{ modules: ['bluetooth'], classes: ['Radio'], fonctions: ['gap_scan'] }`.
   Le menu place l'extension en premier pour un programme qui importe un de ces modules, utilise une
-  de ces classes de `steami` ou appelle une de ces fonctions.
+  de ces classes de `steami` ou de `jacdac`, ou appelle une de ces fonctions. Pour un module Jacdac,
+  donner la classe Python qui s'en sert, comme `classes: ['Servo']` : sans elle, si le site a déjà un
+  module pour cette classe, il peut se brancher à côté de celui de l'extension.
 - `demarrer({ radio, panneau, programme })` : appelée une fois, quand l'appareil est ajouté.
 
 ## Les branchements
@@ -469,7 +471,7 @@ export default {
   interface: 2,
   nom: 'Servo',
   branchements: ['jacdac'],
-  utile: { modules: ['jacdac'] },
+  utile: { classes: ['Servo'] },
   demarrer({ jacdac, panneau }) {
     const module = jacdac.brancher({
       services: [{ service: 'servo', valeurs: { min_angle: 0, max_angle: 180 } }],

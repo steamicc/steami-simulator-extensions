@@ -13,5 +13,11 @@
     "id": "telephone",
     "nom": "Téléphone",
     "utile": { "fonctions": ["register_services", "gatts_register_services"] }
+  },
+  {
+    "id": "servo",
+    "nom": "Servo",
+    "branchements": ["jacdac"],
+    "utile": { "classes": ["Servo"] }
   }
 ]
