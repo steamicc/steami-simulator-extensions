@@ -8,7 +8,7 @@ export default {
   interface: 2, // ne pas changer
   nom: 'Humidité du sol', // le nom affiché dans l'éditeur
   branchements: ['jacdac'], // sur le connecteur Jacdac de la carte
-  utile: { modules: ['jacdac'] }, // en premier dans le menu d'un programme qui importe jacdac
+  utile: { modules: ['jacdac'] }, // marquée « utile » si le programme importe jacdac
 
   // Appelée une fois, quand le module est ajouté.
   demarrer({ jacdac, panneau }) {

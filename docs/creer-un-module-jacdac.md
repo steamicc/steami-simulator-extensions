@@ -56,7 +56,8 @@ while True:
 Le programme affiche `Humidite du sol: not on the Jacdac bus (J01)`, puis `Pas de mesure` : le module
 n'est pas encore branché. Le laisser tourner.
 
-Créer un fichier `extension.mjs`, et y coller :
+Si la station météo est encore là, la retirer avec sa croix, dans l'onglet « Voisins ». Puis créer un
+autre fichier `extension.mjs`, dans un nouveau dossier, et y coller :
 
 ```js
 export default {
@@ -75,13 +76,15 @@ export default {
 ```
 
 Dans l'éditeur, sous la carte, à côté de « Modules Jacdac », choisir « + Ajouter », puis « Ouvrir un
-fichier… », et ouvrir ce fichier.
+fichier… », et ouvrir ce fichier. L'éditeur garde un seul fichier de ce nom : la station disparaît de
+« Mes extensions », dans le menu de l'onglet « Voisins ».
 
 **Résultat :** « Humidité du sol » apparaît, et le programme affiche `40 %`.
 
 - `branchements: ['jacdac']` dit que l'appareil se branche sur le connecteur Jacdac. Il faut alors
   `interface: 2`.
-- `utile` place l'extension en premier dans le menu, quand le programme importe `jacdac`.
+- `utile` marque l'extension « utile pour ce programme » dans le menu, quand le programme importe
+  `jacdac`.
 - `jacdac.brancher` branche le module. Un module a un ou plusieurs **services**, un pour chaque chose
   qu'il sait faire. Celui-ci n'en a qu'un, `soilmoisture` : c'est le nom de l'humidité du sol dans la
   norme Jacdac.
@@ -217,8 +220,10 @@ nombre monte, et « il faut arroser » disparaît à 30.
 
 ## 4. Quand ça ne marche pas
 
-- **`not on the Jacdac bus` (J01)** : le module n'est pas ajouté, ou il est débranché.
-- **`2 on the bus, using…` (J02)** : le module est ajouté deux fois. En retirer un.
+- **`not on the Jacdac bus` (J01)** : le module n'est pas ajouté, il est débranché, ou `CLASS` n'est
+  pas le numéro de son service.
+- **Le curseur ne change rien, ou `2 on the bus, using…` (J02)** : le module est ajouté deux fois. En
+  retirer un. Le message n'apparaît qu'après « Essayer ».
 - **Un message rouge à côté du module** : le code de l'extension a une erreur. Voir
   [Quand il y a une erreur](creer-une-extension.md#4-quand-il-y-a-une-erreur).
 
@@ -246,7 +251,13 @@ d'une adresse ou d'un fichier.
   `0x1D4AA3B3`, puis ses registres, avec leur numéro : `257`, soit `0x101`, pour `moisture`. Python
   accepte les deux écritures. Le plus simple pour commencer est le niveau d'eau, `waterlevel` : son
   registre `level` a le même numéro et le même format que `moisture`. Changer les noms du service et
-  du registre dans l'extension, puis `CLASS` dans le programme.
+  du registre dans l'extension, puis `CLASS` dans le programme. Un nom avec une apostrophe s'écrit entre
+  guillemets : `nom: "Niveau d'eau"`.
+- **Un capteur d'un autre format** que `u0.16` : changer aussi `unpack` et les calculs. Pour `distance`,
+  en `u16.16`, retirer `/ 100` dans l'extension, et lire `unpack("<I", octets)[0] / 65536` dans le
+  programme. Voir comment
+  [lire une ligne du fichier](interface.md#daprès-la-norme-pas-daprès-le-module), puis
+  [les formats](interface.md#les-formats).
 - **Un moteur, un son, un évènement, un module à soi** :
   [l'interface d'une extension](interface.md#des-modules-jacdac).
 

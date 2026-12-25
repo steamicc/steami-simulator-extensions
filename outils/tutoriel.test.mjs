@@ -211,7 +211,9 @@ test('modele-jacdac/ est la fin du tutoriel, avec des commentaires', () => {
 });
 
 test('module Jacdac : les numéros du programme et de la page sont ceux de la norme', () => {
-  const { soilmoisture, waterlevel } = JSON.parse(lire('outils/servicesJacdac.json')).services;
+  const { soilmoisture, waterlevel, distance } = JSON.parse(
+    lire('outils/servicesJacdac.json'),
+  ).services;
   const [classe, lignes] = soilmoisture;
   const [programme] = blocs(pageJacdac, 'python');
   assert.equal(Number(/CLASS = (0x[0-9A-F]+)$/m.exec(programme)[1]), classe);
@@ -225,6 +227,8 @@ test('module Jacdac : les numéros du programme et de la page sont ceux de la no
   assert.ok(pageJacdac.includes(`\`${numero}\``));
   const level = waterlevel[1].find(([, nom]) => nom === 'level');
   assert.deepEqual(level.slice(2, 4), [numero, format]);
+  const mesure = distance[1].find(([, nom]) => nom === 'distance');
+  assert.deepEqual(mesure.slice(2, 4), [numero, 'u16.16']);
 });
 
 test('module Jacdac : les liens de la page existent, et on la trouve', () => {
