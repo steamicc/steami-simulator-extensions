@@ -48,10 +48,10 @@ export function creerAir() {
   };
 }
 
-function octetsDe(donnees, nom) {
+function octetsDe(donnees, nom, max = DONNEES_MAX) {
   if (!(donnees instanceof Uint8Array)) throw new TypeError(`${nom} : un Uint8Array est attendu`);
-  if (donnees.length > DONNEES_MAX) {
-    throw new RangeError(`${nom} : ${donnees.length} octets, ${DONNEES_MAX} au plus`);
+  if (donnees.length > max) {
+    throw new RangeError(`${nom} : ${donnees.length} octets, ${max} au plus`);
   }
   return donnees.slice();
 }
@@ -142,11 +142,63 @@ const MELANGE =
 // Un appareil muet plus longtemps est entendu comme un nouveau.
 const SILENCE_MS = 3000;
 
+// Les versions de l'interface, et celle qui a apporté un contrôle arrivé après les premiers.
+const VERSIONS = [1, 2, 3];
+const VERSION_DE = { touche: 3, leds: 3 };
+// Dans l'ordre où l'éditeur les cite.
+const TYPES = [
+  ...['champ', 'nombre', 'curseur', 'bouton', 'touche', 'choix', 'valeur', 'cadran', 'leds'],
+  ...['journal', 'ligne', 'groupe'],
+];
 // La valeur d'un contrôle qui n'en dit pas ; ceux de BORNES sont à leur minimum.
 const VALEURS = { champ: '', choix: '', groupe: false };
 const BORNES = ['nombre', 'curseur', 'cadran'];
+const LEDS_MAX = { bande: 300, anneau: 24 }; // selon la forme
+const OCTETS_LEDS_MAX = 3 * LEDS_MAX.bande;
 
 const absent = (valeur) => valeur === undefined || valeur === null;
+
+function verifierType(type, version) {
+  const voulue = Object.hasOwn(VERSION_DE, type) ? VERSION_DE[type] : 1;
+  if (version < voulue) {
+    throw new Error(
+      `le contrôle « ${type} » demande l’interface ${voulue} : écrire interface: ${voulue}`,
+    );
+  }
+  if (TYPES.includes(type)) return;
+  throw new Error(`type inconnu, ${montrer(type)} : ${TYPES.join(', ')} sont possibles`);
+}
+
+function verifierNom({ id, nom }) {
+  if (absent(nom) || (typeof nom === 'string' && nom.trim() === '')) {
+    throw new Error(`« ${id} », nom manque`);
+  }
+  if (typeof nom === 'string') return;
+  throw new Error(`« ${id} », nom : un texte est attendu, pas ${montrer(nom)}`);
+}
+
+// Ce que l'éditeur refuse d'un contrôle « leds », avec ses phrases, et ce qu'il en montre.
+function verifierLeds({ id, forme, nombre, valeur, luminosite }) {
+  const montree = absent(forme) ? 'bande' : forme;
+  if (typeof montree !== 'string' || !Object.hasOwn(LEDS_MAX, montree)) {
+    const formes = Object.keys(LEDS_MAX).join(', ');
+    throw new Error(`« ${id} », forme inconnue, ${montrer(forme)} : ${formes} sont possibles`);
+  }
+  const max = LEDS_MAX[montree];
+  if (!Number.isInteger(nombre) || nombre < 1 || nombre > max) {
+    throw new Error(
+      `« ${id} », nombre : un entier de 1 à ${max} est attendu, pas ${montrer(nombre)}`,
+    );
+  }
+  const force = absent(luminosite) ? 1 : luminosite;
+  if (!Number.isFinite(force)) {
+    throw new Error(`« ${id} », luminosite : un nombre est attendu, pas ${montrer(force)}`);
+  }
+  return {
+    ...{ forme: montree, luminosite: Math.min(1, Math.max(0, force)) },
+    valeur: octetsDe(valeur ?? new Uint8Array(0), `« ${id} », valeur`, OCTETS_LEDS_MAX),
+  };
+}
 
 // Ce que l'éditeur refuse d'un contrôle de BORNES, avec ses phrases (controle.mjs), et la valeur
 // qu'il montre : ramenée entre min et max.
@@ -178,9 +230,10 @@ const NOM_MAX = 40;
 
 // L'en-tête d'une extension entière.
 function verifierEntete({ interface: version, nom }) {
-  if (version !== 1 && version !== 2) {
+  if (!VERSIONS.includes(version)) {
+    const lues = new Intl.ListFormat('fr').format(VERSIONS.map(String)); // 1, 2 et 3
     throw new Error(
-      `interface ${version} demandée par l’extension, l’éditeur lit les interfaces 1 et 2`,
+      `interface ${version} demandée par l’extension, l’éditeur lit les interfaces ${lues}`,
     );
   }
   if (absent(nom) || (typeof nom === 'string' && nom.trim() === '')) throw new Error('nom manque');
@@ -211,11 +264,13 @@ function branchementsDe({ interface: version, branchements }) {
 }
 
 // options : une extension entière, dont l'en-tête est alors vérifié ; ou seulement
-// { branchements, nom }, et sans branchements la radio seule. adresseCarte : celle de la carte de
-// l'onglet. air : creerAir(), pour plusieurs appareils.
+// { branchements, nom }, et sans branchements la radio seule, dans la dernière version de
+// l'interface. adresseCarte : celle de la carte de l'onglet. air : creerAir(), pour plusieurs
+// appareils.
 export function creerFausseApi(options = {}) {
   const {
     nom: nomExtension = 'Extension',
+    interface: version = VERSIONS.at(-1),
     adresse = nouvelleAdresse(),
     adresseCarte = nouvelleAdresse(),
     air = creerAir(),
@@ -223,8 +278,8 @@ export function creerFausseApi(options = {}) {
   if (options.demarrer) verifierEntete(options);
   const demandes = branchementsDe(options);
   const jacdac = demandes.includes('jacdac') ? creerFausseJacdac({ nom: nomExtension }) : null;
-  const controles = new Map(); // id -> ce que le panneau montre
-  const valeurs = new Map(); // id -> ce que donne panneau.lire()
+  let controles = new Map(); // id -> ce que le panneau montre
+  let valeurs = new Map(); // id -> ce que donne panneau.lire()
   const annonces = [];
   const suivis = new Map();
   const cartes = new Map(); // adresse -> une carte de poserCarte()
@@ -258,8 +313,17 @@ export function creerFausseApi(options = {}) {
     if (!c) throw new Error(`aucun contrôle « ${id} » dans le panneau`);
     return c;
   }
-  function inscrire(liste) {
+  // Ce qu'un contrôle montre, une fois vérifié.
+  function verifier(c) {
+    if (BORNES.includes(c.type)) c.valeur = verifierNombre(c);
+    else if (c.type === 'leds') {
+      verifierNom(c);
+      Object.assign(c, verifierLeds(c));
+    } else if (c.type === 'touche') verifierNom(c);
+  }
+  function inscrire(liste, controles, valeurs) {
     for (const { contenu, options, ...champs } of liste) {
+      verifierType(champs.type, version);
       if (champs.id !== undefined) {
         if (controles.has(champs.id)) throw new Error(`deux contrôles « ${champs.id} »`);
         const c = { valeur: VALEURS[champs.type], erreur: null, visible: true, ...champs };
@@ -267,12 +331,28 @@ export function creerFausseApi(options = {}) {
         if (champs.type === 'groupe') c.valeur = champs.ouvert ?? false;
         if (champs.type === 'journal') c.messages = [];
         if (champs.type === 'choix') choisir(c);
+        if (champs.type === 'touche') c.valeur = false; // c'est l'élève qui appuie
         const donnee = BORNES.includes(champs.type) ? (champs.valeur ?? champs.min) : c.valeur;
-        if (BORNES.includes(champs.type)) c.valeur = verifierNombre(c);
+        verifier(c);
         controles.set(champs.id, c);
-        valeurs.set(champs.id, donnee);
+        valeurs.set(champs.id, donnee ?? c.valeur);
       }
-      inscrire(contenu ?? options ?? []);
+      inscrire(contenu ?? options ?? [], controles, valeurs);
+    }
+  }
+  // Une touche tenue le reste dans le panneau qui vient. Si elle n'y est plus, son action reçoit le
+  // relâchement maintenant : personne d'autre ne l'entendrait.
+  function garderTenues(suivants, lues) {
+    for (const [id, c] of controles) {
+      if (c.type !== 'touche' || !c.valeur) continue;
+      const suivant = suivants.get(id);
+      if (suivant?.type === 'touche') {
+        suivant.valeur = true;
+        lues.set(id, true);
+      } else {
+        regler(id, false);
+        c.action?.(false);
+      }
     }
   }
   function regler(id, valeur) {
@@ -421,17 +501,23 @@ export function creerFausseApi(options = {}) {
     },
     panneau: {
       decrire(liste) {
-        controles.clear();
-        valeurs.clear();
-        inscrire(liste);
+        const [suivants, lues] = [new Map(), new Map()];
+        inscrire(liste, suivants, lues);
+        garderTenues(suivants, lues);
+        controles = suivants;
+        valeurs = lues;
       },
       changer(id, champs) {
         const c = controle(id);
+        if (c.type === 'touche' && champs.valeur !== undefined) {
+          throw new Error(`« ${id} », valeur : elle ne se change pas, c’est l’élève qui appuie`);
+        }
         const change = { ...c, ...champs };
-        if (BORNES.includes(c.type)) change.valeur = verifierNombre(change);
+        if (c.type === 'touche') change.valeur = c.valeur;
+        verifier(change);
         Object.assign(c, change);
         if (c.type === 'choix') choisir(c);
-        if (!BORNES.includes(c.type)) valeurs.set(id, c.valeur);
+        if (!BORNES.includes(c.type) && c.type !== 'leds') valeurs.set(id, c.valeur);
         else if (champs.valeur !== undefined) valeurs.set(id, champs.valeur);
       },
       lire(id) {
@@ -459,10 +545,18 @@ export function creerFausseApi(options = {}) {
       },
       controle,
       // L'élève écrit, déplace ou appuie. Pour un champ avec un bouton, il l'envoie : le texte
-      // reste, avec l'erreur, quand l'action renvoie une phrase.
+      // reste, avec l'erreur, quand l'action renvoie une phrase. Une touche : true, puis false.
       async agir(id, valeur) {
         const c = controle(id);
-        if (!c.visible) throw new Error(`le contrôle « ${id} » est caché`);
+        const touche = c.type === 'touche';
+        if (touche && typeof valeur !== 'boolean') {
+          throw new Error(`le contrôle « ${id} » attend true ou false, pas ${montrer(valeur)}`);
+        }
+        // Une touche qui vient d'être cachée se relâche quand même.
+        if (!c.visible && !(touche && valeur === false)) {
+          throw new Error(`le contrôle « ${id} » est caché`);
+        }
+        if (touche && valeur === c.valeur) return; // déjà dit
         if (c.type !== 'bouton') regler(id, valeur);
         c.erreur = (await c.action?.(valeur)) ?? null;
         if (c.type === 'champ' && c.bouton && c.erreur === null) regler(id, '');

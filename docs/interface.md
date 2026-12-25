@@ -28,8 +28,10 @@ export default {
 };
 ```
 
-- `interface` : `1` ou `2`. La `1` suffit pour un appareil radio, et marche toujours. La `2` ajoute
-  les [branchements](#les-branchements) ; elle est nécessaire pour un [module Jacdac](#des-modules-jacdac).
+- `interface` : `1`, `2` ou `3`. La `1` suffit pour un appareil radio, et marche toujours. La `2`
+  ajoute les [branchements](#les-branchements) ; elle est nécessaire pour un
+  [module Jacdac](#des-modules-jacdac). La `3` ajoute deux contrôles :
+  [un bouton à garder appuyé](#un-bouton-à-garder-appuyé) et [des LED](#des-led).
 - `nom` : celui de l'appareil dans l'éditeur, 40 caractères au plus.
 - `utile`, facultatif : `{ modules: ['bluetooth'], classes: ['Radio'], fonctions: ['gap_scan'] }`.
   Le menu place l'extension en premier pour un programme qui importe un de ces modules, utilise une
@@ -45,8 +47,8 @@ Un branchement est ce qui relie l'appareil à la carte. Il y en a deux :
 - `radio` : l'appareil est posé à côté de la carte, et lui parle par Bluetooth ;
 - `jacdac` : l'appareil est un module branché sur le connecteur Jacdac de la carte.
 
-Avec `interface: 2`, l'extension dit ceux qu'elle utilise dans `branchements`, et `demarrer` ne
-reçoit que ceux-là. Un thermomètre plus simple encore :
+À partir de `interface: 2`, l'extension dit ceux qu'elle utilise dans `branchements`, et `demarrer`
+ne reçoit que ceux-là. Un thermomètre plus simple encore :
 
 ```js
 export default {
@@ -68,6 +70,9 @@ Ce qui change de l'interface 1 à la 2 :
   d'autre.
 - `panneau.changer()` ne montre plus son résultat aussitôt, mais quand la fonction en cours rend la
   main. `service.changer()` fait de même. Voir [Changer le panneau avant un long calcul](#changer-le-panneau-avant-un-long-calcul).
+
+De l'interface 2 à la 3, seuls les contrôles `touche` et `leds` s'ajoutent : le reste ne change pas.
+Une extension qui les utilise doit écrire `interface: 3`, sinon elle est arrêtée.
 
 L'éditeur montre un module Jacdac sous la carte, dans « Modules Jacdac », quand le programme importe
 `jacdac` (dans l'onglet « Capteurs », s'il y a des onglets). Un appareil radio est dans l'onglet
@@ -121,6 +126,8 @@ panneau.decrire([
   // Avec un bouton, action est appelée à l'envoi, puis le champ se vide.
   { type: 'champ', id: 'message', nom: 'Message', bouton: 'Envoyer', action: (texte) => {} },
   { type: 'bouton', id: 'alerte', nom: 'Alerte', action: () => {} },
+  // Interface 3. Un bouton que l'élève garde appuyé : action reçoit true, puis false.
+  { type: 'touche', id: 'appui', nom: 'Appuyer', action: (appuye) => {} },
   // Un choix dans une liste, 50 au plus. Sans valeur, rien n'est choisi : ''.
   {
     type: 'choix',
@@ -135,6 +142,8 @@ panneau.decrire([
   },
   // Un cadran à aiguille, de min (à gauche) à max (à droite). L'élève ne le règle pas.
   { type: 'cadran', id: 'bras', nom: 'Bras', min: 0, max: 180, valeur: 90, unite: '°' },
+  // Interface 3. Des LED de couleur, en bande ou en anneau. L'élève ne les règle pas.
+  { type: 'leds', id: 'anneau', nom: 'Anneau', forme: 'anneau', nombre: 8 },
   // Une valeur affichée, une ligne de texte, une liste de messages (les 50 derniers).
   { type: 'valeur', id: 'lue', nom: 'Température lue', valeur: 21, unite: '°C' },
   { type: 'ligne', id: 'etat', texte: 'En attente' },
@@ -150,6 +159,8 @@ garde son texte :
 ```js
 const envoyer = (texte) => (texte === '' ? 'Écrire d’abord un message.' : undefined);
 ```
+
+Deux boutons qui se suivent, `bouton` ou `touche`, sont sur la même ligne quand il y a la place.
 
 Un champ avec un bouton accepte aussi `nomBouton` (le nom complet du bouton pour un lecteur
 d'écran) et `options` (des contrôles placés sous lui, qui précisent ce qui est envoyé).
@@ -205,9 +216,119 @@ panneau.ajouter('messages', { envoye: true, texte: 'Salut' });
 
 Les textes s'affichent tels quels : du HTML n'est pas interprété.
 
+### Un bouton à garder appuyé
+
+Une `touche` est appuyée tant que l'élève la tient, à la souris, au doigt ou au clavier. Elle demande
+`interface: 3`.
+
+- `action` reçoit `true` quand l'élève appuie, puis `false` quand le bouton est relâché. Chaque appui
+  est suivi de son `false`, même si le doigt sort du bouton, si l'élève change de fenêtre, ou si le
+  bouton est caché pendant l'appui.
+- `panneau.lire(id)` donne `true` ou `false`, et `false` au départ.
+- Sa `valeur` ne se change pas : c'est l'élève qui appuie. Dans `decrire`, elle est ignorée ; dans
+  `changer`, c'est une erreur.
+- Si `decrire` est appelée de nouveau pendant l'appui, une `touche` de même `id` reste appuyée.
+  Sinon, l'ancienne `action` reçoit `false`.
+
+Un bouton Jacdac, l'extension entière :
+
+```js
+export default {
+  interface: 3,
+  nom: 'Bouton',
+  branchements: ['jacdac'],
+  utile: { modules: ['jacdac'] },
+  demarrer({ jacdac, panneau }) {
+    const module = jacdac.brancher({ services: ['button'] });
+    const bouton = module.services[0];
+    let debut = 0; // l'heure de l'appui
+    let envoyes = 0; // le nombre de « hold » déjà comptés
+    let minuteur = null;
+
+    function montrer(appuye) {
+      bouton.changer('pressure', appuye ? 1 : 0);
+      bouton.changer('pressed', appuye);
+    }
+
+    // Un « hold » toutes les 500 ms d'appui. Après un retard, seulement les 20 derniers.
+    function maintenir() {
+      const dus = Math.floor((Date.now() - debut) / 500);
+      for (let n = Math.max(envoyes, dus - 20) + 1; n <= dus; n = n + 1) {
+        bouton.envoyer('hold', n * 500);
+      }
+      envoyes = dus;
+    }
+
+    function appuyer(appuye) {
+      if (appuye) {
+        debut = Date.now();
+        envoyes = 0;
+        montrer(true);
+        bouton.envoyer('down');
+        minuteur = setInterval(maintenir, 100);
+      } else {
+        clearInterval(minuteur);
+        maintenir();
+        montrer(false);
+        bouton.envoyer('up', Date.now() - debut);
+      }
+    }
+
+    panneau.decrire([{ type: 'touche', id: 'appui', nom: 'Appuyer', action: appuyer }]);
+    module.surBranchement((branche) => {
+      if (branche) montrer(panneau.lire('appui'));
+    });
+  },
+};
+```
+
+- Un bouton Jacdac envoie `down` à l'appui, `hold` toutes les 500 ms tant qu'il est tenu, et `up` au
+  relâchement. `hold` et `up` disent depuis combien de millisecondes il est appuyé.
+- **Compter sur l'horloge**, `Date.now()`, pas sur le nombre d'appels du minuteur. Quand la page est
+  bloquée ou l'onglet caché, `setInterval` prend du retard : une extension qui enverrait un seul
+  `hold` à chaque appel en perdrait. `maintenir` envoie tous ceux qui sont dus, avec leur durée prévue.
+- **Limiter le rattrapage** : après une mise en veille d'une heure, 7 200 `hold` seraient dus. Au-delà
+  de 300 messages d'un coup, l'extension est arrêtée.
+
+L'éditeur a déjà le bouton du kit A : cet exemple montre comment en faire un autre.
+
+### Des LED
+
+Un contrôle `leds` dessine des LED de couleur. Il demande `interface: 3`.
+
+- `nombre` est obligatoire : de 1 à 300 pour une bande, de 1 à 24 pour un anneau.
+- `forme` vaut `'bande'` par défaut, ou `'anneau'`. Une bande a 20 LED par ligne. Un anneau commence en
+  haut, et tourne dans le sens des aiguilles d'une montre.
+- `valeur` est un `Uint8Array`, avec 3 octets par LED : rouge, vert, bleu, de 0 à 255 ; 900 octets au
+  plus. Une LED sans octets est éteinte ; les octets en trop ne sont pas dessinés.
+- `luminosite` va de 0 à 1, et vaut 1 par défaut. Au-delà, elle est ramenée à la borne.
+
+```js
+panneau.changer('anneau', { valeur: Uint8Array.of(255, 0, 0, 0, 0, 255) }); // une rouge, une bleue
+panneau.changer('anneau', { luminosite: 0.5 });
+```
+
+Modifier le tableau ne suffit pas : le redonner à `changer`.
+
+Pour un anneau Jacdac, le service `led` a le même format :
+
+```js
+const [pixels] = jacdac.brancher({
+  nom: 'Anneau',
+  services: [{ service: 'led', valeurs: { num_pixels: 8 } }],
+}).services;
+panneau.changer('anneau', { luminosite: pixels.lire('brightness') });
+pixels.surEcriture('pixels', (valeur) => panneau.changer('anneau', { valeur }));
+pixels.surEcriture('brightness', (luminosite) => panneau.changer('anneau', { luminosite }));
+```
+
+Le contrôle ne fait que dessiner. Une bande de LED du commerce peut suivre un autre service,
+`ledstrip` (à confirmer), qui reçoit des commandes et non des couleurs : c'est alors à l'extension
+de calculer les octets.
+
 ### Changer le panneau avant un long calcul
 
-Avec `interface: 2`, les changements faits par une fonction partent ensemble, quand elle se termine
+À partir de `interface: 2`, les changements faits par une fonction partent ensemble, quand elle se termine
 ou attend. Pour montrer une phrase avant un long calcul, rendre la main entre les deux :
 
 ```js
@@ -876,7 +997,7 @@ programme.suivreAppel('set_group', (n) => {
   console du navigateur).
 - Ni la page, ni Internet, ni `import` : tout est dans le fichier.
 - 256 Ko au plus pour le fichier, 40 contrôles, 100 messages par seconde en moyenne vers l'éditeur
-  (`changer`, `ajouter`, `annoncer`, `envoyer`…). Avec `interface: 2`, les `changer` d'une même
+  (`changer`, `ajouter`, `annoncer`, `envoyer`…). À partir de `interface: 2`, les `changer` d'une même
   fonction comptent ensemble. Une carte peut envoyer plus vite que cela : ne pas appeler `ajouter` ou
   `changer` à chaque valeur suivie, mais quelques fois par seconde.
 - Une extension qui a une erreur, ou qui ne répond plus pendant quelques secondes (une boucle sans
@@ -913,7 +1034,8 @@ node --test
 ```
 
 - `await api.essai.agir(id, valeur)` joue l'élève : il règle un contrôle. Pour un bouton, sans valeur :
-  `agir('alerte')`.
+  `agir('alerte')`. Une `touche` s'appuie avec `agir('appui', true)`, et se relâche avec
+  `agir('appui', false)`.
 - `api.essai.controle(id)` donne ce que le panneau montre : `controle('etat').texte`.
 
 `api.essai.entendreValeur('CARTE', 1)` joue la carte qui annonce une valeur, et

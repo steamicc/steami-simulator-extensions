@@ -361,10 +361,11 @@ test('un nombre du panneau : ce qui est refusé, avec les phrases de l’éditeu
 test('une extension entière : son en-tête est celui que l’éditeur accepte', () => {
   const extension = { interface: 2, nom: 'E', branchements: ['jacdac'], demarrer() {} };
   creerFausseApi(extension);
+  creerFausseApi({ ...extension, interface: 3 });
   creerFausseApi({ ...extension, interface: 1, branchements: undefined });
-  const lues = 'demandée par l’extension, l’éditeur lit les interfaces 1 et 2';
+  const lues = 'demandée par l’extension, l’éditeur lit les interfaces 1, 2 et 3';
   for (const [champs, phrase] of [
-    [{ interface: 3 }, `interface 3 ${lues}`],
+    [{ interface: 4 }, `interface 4 ${lues}`],
     [{ interface: undefined }, `interface undefined ${lues}`],
     [{ nom: undefined }, 'nom manque'],
     [{ nom: ' ' }, 'nom manque'],
