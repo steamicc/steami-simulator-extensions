@@ -21,6 +21,8 @@ de minutes, il construit une station météo, puis la donne aux élèves. Il suf
 Python.
 
 - [modele/](modele) : la station du tutoriel, à copier et à changer ;
+- [Créer un module Jacdac](docs/creer-un-module-jacdac.md) : le tutoriel d'un capteur branché sur la
+  carte, et son modèle, [modele-jacdac/](modele-jacdac) ;
 - [docs/interface.md](docs/interface.md) : tout ce qu'une extension peut utiliser.
 
 Une extension tient dans **un seul fichier JavaScript**, `extension.mjs`, sans rien à installer ni à
@@ -39,7 +41,9 @@ outils/fausse-api.mjs             le simulateur sans l'éditeur, pour les essais
 outils/fausse-jacdac.mjs          ses modules Jacdac
 outils/servicesJacdac.json        les services de la norme Jacdac, la même table que l'éditeur
 modele/                           une extension à copier, hors du catalogue
+modele-jacdac/                    un module Jacdac à copier, hors du catalogue
 docs/creer-une-extension.md       le tutoriel
+docs/creer-un-module-jacdac.md    celui d'un module Jacdac
 docs/interface.md                 la référence
 ```
 
