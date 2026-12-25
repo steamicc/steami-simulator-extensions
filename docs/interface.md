@@ -347,6 +347,8 @@ Un module Jacdac se branche sur la carte avec un câble : un bouton, un capteur,
 extension peut en ajouter un au simulateur. Le programme lui parle avec la bibliothèque `jacdac`,
 comme à un vrai module.
 
+Pour un premier module, commencer par le tutoriel : [Créer un module Jacdac](creer-un-module-jacdac.md).
+
 ### Un premier module : un thermomètre
 
 L'extension entière :

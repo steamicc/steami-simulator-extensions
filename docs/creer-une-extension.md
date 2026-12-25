@@ -215,6 +215,7 @@ peut donner l'ancienne version pendant 5 minutes.
 
 - **Partir du modèle** : le dossier [modele](../modele) contient la station de ce tutoriel, commentée,
   son programme et un `README.md` à compléter.
+- **Un module à brancher sur la carte** : [Créer un module Jacdac](creer-un-module-jacdac.md).
 - **Tous les contrôles et toutes les fonctions** : [l'interface d'une extension](interface.md).
 - **Lire d'autres extensions**, de la plus simple à la plus longue :
   [thermomètre Xiaomi](../extensions/thermometre-xiaomi/extension.mjs) (le format d'un vrai
