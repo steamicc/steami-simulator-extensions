@@ -1077,4 +1077,5 @@ assert.equal(api.essai.controle('bras').repos, true);
 
 Ici, chaque écriture arrive seule, aussitôt. Dans l'éditeur, elles viennent par groupes. « Relancer »
 et la limite de 100 messages par seconde ne sont pas simulés : une extension trop bavarde passe
-l'essai, et s'arrête dans l'éditeur.
+l'essai, et s'arrête dans l'éditeur. Un contrôle placé dans un groupe replié ou caché peut être réglé
+dans l'essai ; dans l'éditeur, l'élève ne le voit pas.
