@@ -38,6 +38,7 @@ export default {
   de ces classes de `steami` ou de `jacdac`, ou appelle une de ces fonctions. Pour un module Jacdac,
   donner la classe Python qui s'en sert, comme `classes: ['Servo']` : sans elle, si le site a déjà un
   module pour cette classe, il peut se brancher à côté de celui de l'extension.
+  `parObjet: true` s'y ajoute pour [un module par objet du programme](#un-module-par-objet).
 - `demarrer({ radio, panneau, programme })` : appelée une fois, quand l'appareil est ajouté.
 
 ## Les branchements
@@ -780,6 +781,22 @@ module.rebrancher();
 - « Relancer » redonne aux modules leurs premières valeurs. Un module que l'élève a débranché le
   reste : `fn(false)` est alors appelée au départ.
 
+#### Quand un nouveau programme est lancé
+
+Une extension du site arrive seule quand le programme utilise sa classe. À chaque nouveau programme,
+ses modules repartent alors de zéro, comme après une coupure de courant :
+
+- `fn(false)` puis `fn(true)` sont appelées, et le module a de nouveau ses premières valeurs : ce que
+  le programme d'avant avait écrit est effacé ;
+- un module que l'extension avait débranché est rebranché : seule `fn(true)` est appelée ;
+- un module que **l'élève** a débranché le reste, et `fn` n'est pas appelée. Il revient avec le bouton
+  « Brancher » ;
+- le panneau ne change pas : un curseur garde le réglage de l'élève. C'est à l'extension de redonner
+  sa valeur au module, dans `fn(true)`.
+
+Une extension que l'élève a ajoutée depuis le menu ne repart pas de zéro : son module garde ses
+valeurs d'un programme à l'autre.
+
 ### Plusieurs modules
 
 Appeler `jacdac.brancher` une fois par module. Chacun a son nom et son bouton « Débrancher ».
@@ -796,6 +813,30 @@ Dans le programme, `Servo(0)` est le premier, `Servo(1)` le second, dans l'ordre
 
 Un seul module peut aussi avoir deux fois le même service : un boîtier avec deux moteurs s'écrit
 `services: ['servo', 'servo']`.
+
+### Un module par objet
+
+Une extension du site arrive une seule fois, même si le programme crée deux objets de sa classe.
+C'est ce qu'il faut quand un module sert plusieurs objets, comme le Servo et ses deux sorties. Quand
+chaque objet a besoin de son module, écrire `parObjet: true` :
+
+```js
+export default {
+  interface: 2,
+  nom: 'Vibreur',
+  branchements: ['jacdac'],
+  utile: { classes: ['Haptic'], parObjet: true },
+  demarrer({ jacdac }) {
+    jacdac.brancher({ services: ['vibrationmotor'] });
+  },
+};
+```
+
+Un programme qui crée `Haptic(0)` et `Haptic(1)` reçoit alors deux appareils, deux au plus, chacun
+avec ses réglages.
+
+- Seulement pour une extension qui branche **un** module : l'extension entière est ajoutée deux fois.
+- `parObjet` vaut `true`, ou n'est pas là : `false` est refusé.
 
 ### Les formats
 
