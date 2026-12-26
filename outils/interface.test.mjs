@@ -136,6 +136,68 @@ test('le servo : l’aiguille suit le programme, et se repose quand il est débr
   assert.deepEqual(bras(), [0, true]);
 });
 
+// Le bouton de « Un bouton à garder appuyé », avec une horloge et un minuteur simulés.
+test('le bouton : un « hold » toutes les 500 ms, même après un retard, puis « up »', async (t) => {
+  t.mock.timers.enable({ apis: ['setInterval', 'Date'] });
+  const { code } = ENTIERES.find((e) => e.code.includes("type: 'touche'"));
+  const extension = await importer(code);
+  const api = creerFausseApi(extension);
+  extension.demarrer(api);
+  const { essai } = api;
+  const recus = () =>
+    essai.evenements
+      .splice(0)
+      .map(({ nom, valeur }) => (valeur === undefined ? nom : [nom, valeur]));
+  const etat = () => [essai.lire(0, 0, 'pressure'), essai.lire(0, 0, 'pressed')];
+
+  await essai.agir('appui', true);
+  assert.deepEqual([recus(), etat()], [['down'], [1, true]]);
+  t.mock.timers.tick(499);
+  assert.deepEqual(recus(), []);
+  t.mock.timers.tick(501);
+  assert.deepEqual(recus(), [
+    ['hold', 500],
+    ['hold', 1000],
+  ]);
+  await essai.agir('appui', false);
+  assert.deepEqual([recus(), etat()], [[['up', 1000]], [0, false]]);
+  t.mock.timers.tick(5000);
+  assert.deepEqual(recus(), []);
+
+  // La page est bloquée : l'horloge avance, le minuteur non.
+  await essai.agir('appui', true);
+  t.mock.timers.setTime(Date.now() + 1801);
+  await essai.agir('appui', false);
+  assert.deepEqual(recus(), ['down', ['hold', 500], ['hold', 1000], ['hold', 1500], ['up', 1801]]);
+
+  // L'ordinateur se met en veille une heure : les 20 derniers seulement.
+  await essai.agir('appui', true);
+  t.mock.timers.setTime(Date.now() + 3600000);
+  await essai.agir('appui', false);
+  const [bas, ...suite] = recus();
+  assert.equal(bas, 'down');
+  assert.deepEqual(suite.pop(), ['up', 3600000]);
+  assert.deepEqual(
+    suite,
+    Array.from({ length: 20 }, (_, i) => ['hold', 3590500 + 500 * i]),
+  );
+
+  // Débranché pendant l'appui, puis rebranché : toujours appuyé.
+  await essai.agir('appui', true);
+  essai.brancher(0, false);
+  essai.brancher(0, true);
+  assert.deepEqual(etat(), [1, true]);
+  await essai.agir('appui', false);
+  assert.deepEqual(etat(), [0, false]);
+});
+
+// Nommer KeycapButton branche aussi le bouton du kit A : KeycapButton() peut écouter l'autre.
+test('le bouton : son programme choisit entre lui et celui du kit A', () => {
+  const [, section] = /\n### Un bouton à garder appuyé\n([\s\S]*?)\n### /.exec(texte);
+  const [, programme] = /```python\n([\s\S]*?)```/.exec(section) ?? [];
+  assert.match(programme ?? '', /= KeycapButton\.choose\("/);
+});
+
 // Le service que l'extrait « Un service à soi » décrit, comme une ligne de la table.
 function serviceASoi() {
   const { code } = EXTRAITS.find((e) => e.code.includes('classe: 0x'));

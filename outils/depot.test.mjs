@@ -43,7 +43,7 @@ test('la version et les branchements d’une extension', () => {
   verifierVersion({ interface: 2, branchements: ['jacdac'] }, { branchements: ['jacdac'] });
   for (const [extension, entree, motif] of [
     [{}, {}, /interface undefined/],
-    [{ ...radio, interface: 3 }, { branchements: ['radio'] }, /interface 3, 2 au plus/],
+    [{ ...radio, interface: 4 }, { branchements: ['radio'] }, /interface 4, 3 au plus/],
     [{ interface: 1 }, { branchements: ['radio'] }, /catalogue.json : l’interface 1/],
     [{ ...radio, interface: 1 }, {}, /^AssertionError.*l’interface 1/],
     [{ interface: 2 }, {}, /branchements manque/],
@@ -169,4 +169,214 @@ test('les valeurs : ce qui est refusé', async () => {
   radio.ecouterValeurs(() => {});
   await assert.rejects(radio.annoncer(Uint8Array.of(1, 9)), /ne vont pas avec/);
   essai.fermer();
+});
+
+// Un Uint8Array s'écrit { "octets": […] } dans interface.json.
+const enOctets = (_, v) => (Array.isArray(v?.octets) ? Uint8Array.from(v.octets) : v);
+
+test('les panneaux : la fausse api accepte et refuse comme interface.json le dit', () => {
+  for (const { controle, refus } of INTERFACE.panneaux) {
+    const lu = JSON.parse(JSON.stringify(controle), enOctets);
+    let dit = null;
+    try {
+      creerFausseApi().panneau.decrire([lu]);
+    } catch (erreur) {
+      dit = erreur.message;
+    }
+    assert.equal(dit, refus, JSON.stringify(controle));
+  }
+  const acceptes = INTERFACE.panneaux.filter(({ refus }) => refus === null);
+  assert.deepEqual([...new Set(acceptes.map(({ controle }) => controle.type))].sort(), [
+    'leds',
+    'touche',
+  ]);
+});
+
+// Ce qu'un contrôle demande en plus de son nom.
+const BORNES = { min: 0, max: 1 };
+const EXIGES = { nombre: BORNES, curseur: BORNES, cadran: BORNES, leds: { nombre: 8 } };
+
+test('un contrôle inconnu, ou d’une interface plus récente, est refusé', () => {
+  const decrire = (type, options) =>
+    creerFausseApi(options).panneau.decrire([
+      {
+        ...{ type: 'groupe', id: 'g', nom: 'G' },
+        contenu: [{ type, id: 'a', nom: 'A', ...EXIGES[type] }],
+      },
+    ]);
+  // Sans interface ni demarrer, la fausse api a la dernière version.
+  for (const type of INTERFACE.controles) decrire(type);
+  for (const version of [1, 2]) {
+    const options = { interface: version, branchements: ['radio'] };
+    for (const type of INTERFACE.controles) {
+      if (type !== 'touche' && type !== 'leds') decrire(type, options);
+      else {
+        assert.throws(() => decrire(type, options), {
+          message: `le contrôle « ${type} » demande l’interface 3 : écrire interface: 3`,
+        });
+      }
+    }
+  }
+  const possibles =
+    'champ, nombre, curseur, bouton, touche, choix, valeur, cadran, leds, journal, ligne, groupe sont possibles';
+  for (const [type, montre] of [
+    ['bouttn', '« bouttn »'],
+    ['toString', '« toString »'],
+    [undefined, 'undefined'],
+  ]) {
+    for (const version of [1, 2, 3]) {
+      assert.throws(() => decrire(type, { interface: version, branchements: [] }), {
+        message: `type inconnu, ${montre} : ${possibles}`,
+      });
+    }
+  }
+});
+
+// Une touche « appui », et ce que son action reçoit : [valeur, panneau.lire('appui')].
+function tenir(champs) {
+  const { panneau, essai } = creerFausseApi();
+  const recus = [];
+  const action = (appuye) => {
+    recus.push([appuye, panneau.lire('appui')]);
+  };
+  const touche = { type: 'touche', id: 'appui', nom: 'Appuyer', action, ...champs };
+  panneau.decrire([touche]);
+  return { panneau, essai, recus, touche };
+}
+
+test('un bouton tenu : appuyé, puis relâché', async () => {
+  // Relâché au départ, quoi que dise sa description.
+  const { panneau, essai, recus } = tenir({ valeur: true });
+  assert.deepEqual([essai.controle('appui').valeur, panneau.lire('appui')], [false, false]);
+  await essai.agir('appui', false);
+  await essai.agir('appui', true);
+  await essai.agir('appui', true);
+  // Sa valeur est à l'élève ; son nom peut changer pendant l'appui.
+  for (const valeur of [true, false, null]) {
+    assert.throws(() => panneau.changer('appui', { valeur }), {
+      message: '« appui », valeur : elle ne se change pas, c’est l’élève qui appuie',
+    });
+  }
+  panneau.changer('appui', { nom: 'Encore', valeur: undefined, type: 'bouton', id: 'b' });
+  assert.deepEqual([essai.controle('appui').valeur, panneau.lire('appui')], [true, true]);
+  await essai.agir('appui', false);
+  assert.deepEqual(recus, [
+    [true, true],
+    [false, false],
+  ]);
+  await assert.rejects(essai.agir('appui'), {
+    message: 'le contrôle « appui » attend true ou false, pas undefined',
+  });
+});
+
+test('une touche et des LED : l’id et le nom que l’éditeur refuse', () => {
+  const { panneau } = creerFausseApi();
+  for (const type of ['touche', 'leds']) {
+    const controle = { type, id: 'a', nom: 'A', nombre: 8 };
+    for (const [champs, message] of [
+      [{ id: undefined }, `${type} : « id » manque`],
+      [{ id: null }, `${type} : « id » manque`],
+      [{ id: 'é' }, 'id « é » : des lettres sans accent et des chiffres'],
+      [{ id: 3 }, 'id 3 : des lettres sans accent et des chiffres'],
+      [{ nom: undefined }, '« a », nom manque'],
+      [{ nom: 4 }, '« a », nom : un texte est attendu, pas 4'],
+      [{ nom: 'N'.repeat(81) }, '« a », nom : 81 caractères, 80 au plus'],
+    ]) {
+      assert.throws(() => panneau.decrire([{ ...controle, ...champs }]), { message });
+    }
+    assert.throws(() => panneau.decrire([controle, controle]), {
+      message: 'deux contrôles ont l’id « a »',
+    });
+    panneau.decrire([{ ...controle, nom: 'N'.repeat(80) }]);
+  }
+  // De deux fautes, la même que l'éditeur.
+  assert.throws(() => panneau.decrire([{ type: 'leds', id: 'a', nombre: 0 }]), {
+    message: '« a », nombre : un entier de 1 à 300 est attendu, pas 0',
+  });
+});
+
+test('un bouton tenu, puis caché : il se relâche encore', async () => {
+  const { panneau, essai, recus } = tenir();
+  await essai.agir('appui', true);
+  panneau.changer('appui', { visible: false });
+  await assert.rejects(essai.agir('appui', true), /caché/);
+  await essai.agir('appui', false);
+  assert.deepEqual(
+    recus.map(([valeur]) => valeur),
+    [true, false],
+  );
+});
+
+test('un bouton tenu, décrit de nouveau : tenu encore, ou relâché s’il a disparu', async () => {
+  const nouveaux = [];
+  const action = (valeur) => {
+    nouveaux.push(valeur);
+  };
+  const meme = { type: 'touche', id: 'appui', nom: 'Autre', action };
+  // Le même, où qu'il soit maintenant : la nouvelle action reçoit le relâchement.
+  for (const suite of [
+    meme,
+    { type: 'groupe', id: 'g', nom: 'G', contenu: [meme] },
+    { type: 'champ', id: 'c', nom: 'C', bouton: 'Envoyer', options: [meme] },
+  ]) {
+    const { panneau, essai, recus } = tenir();
+    await essai.agir('appui', true);
+    panneau.decrire([suite]);
+    assert.equal(panneau.lire('appui'), true);
+    await essai.agir('appui', false);
+    assert.equal(essai.controle('appui').valeur, false);
+    assert.deepEqual(recus, [[true, true]]);
+    assert.deepEqual(nouveaux.splice(0), [false]);
+  }
+  // Disparu, ou un autre contrôle : l'ancienne action reçoit false, une fois.
+  for (const suite of [
+    { type: 'ligne', id: 'l' },
+    { ...meme, type: 'bouton' },
+  ]) {
+    const { panneau, essai, recus } = tenir();
+    await essai.agir('appui', true);
+    panneau.decrire([suite]);
+    panneau.decrire([suite]);
+    assert.deepEqual(recus, [
+      [true, true],
+      [false, false],
+    ]);
+    assert.deepEqual(nouveaux, []);
+  }
+  // Un panneau refusé ne change rien.
+  const { panneau, essai, recus } = tenir();
+  await essai.agir('appui', true);
+  assert.throws(() => panneau.decrire([{ type: '?', id: 'x' }]), /type inconnu/);
+  assert.equal(panneau.lire('appui'), true);
+  assert.equal(recus.length, 1);
+});
+
+test('les LED : leurs octets gardés entiers, leur luminosité entre 0 et 1', () => {
+  const { panneau, essai } = creerFausseApi();
+  const valeur = Uint8Array.of(1, 2, 3, 4, 5, 6);
+  panneau.decrire([{ type: 'leds', id: 'a', nom: 'A', nombre: 2, luminosite: 7 }]);
+  const montre = () => {
+    const { forme, nombre, valeur: octets, luminosite } = essai.controle('a');
+    return [forme, nombre, [...octets], luminosite];
+  };
+  assert.deepEqual(montre(), ['bande', 2, [], 1]);
+  assert.deepEqual(panneau.lire('a'), new Uint8Array(0));
+  panneau.changer('a', { valeur, luminosite: -1 });
+  valeur[0] = 9; // le panneau a sa copie
+  panneau.changer('a', { nombre: 1 });
+  assert.deepEqual(montre(), ['bande', 1, [1, 2, 3, 4, 5, 6], 0]);
+  assert.equal(panneau.lire('a'), valeur, 'le tableau donné par l’extension');
+  assert.throws(() => panneau.changer('a', { forme: 'anneau', nombre: 25 }), {
+    message: '« a », nombre : un entier de 1 à 24 est attendu, pas 25',
+  });
+  assert.equal(essai.controle('a').nombre, 1);
+});
+
+test('les LED : l’élève ne les règle pas', async () => {
+  const { panneau, essai } = creerFausseApi();
+  panneau.decrire([{ type: 'leds', id: 'a', nom: 'A', nombre: 2 }]);
+  await assert.rejects(essai.agir('a', Uint8Array.of(1, 2, 3)), {
+    message: 'le contrôle « a » ne se règle pas : il ne fait que montrer',
+  });
+  assert.deepEqual(essai.controle('a').valeur, new Uint8Array(0));
 });
