@@ -156,6 +156,8 @@ const BORNES = ['nombre', 'curseur', 'cadran'];
 const LEDS_MAX = { bande: 300, anneau: 24 }; // selon la forme
 const OCTETS_LEDS_MAX = 3 * LEDS_MAX.bande;
 
+const LIBELLE_MAX = 80;
+
 const absent = (valeur) => valeur === undefined || valeur === null;
 
 function verifierType(type, version) {
@@ -169,16 +171,27 @@ function verifierType(type, version) {
   throw new Error(`type inconnu, ${montrer(type)} : ${TYPES.join(', ')} sont possibles`);
 }
 
+// L'éditeur montre un contrôle d'après son id : seule une ligne peut s'en passer.
+function verifierId({ type, id }) {
+  if (absent(id)) throw new Error(`${type} : « id » manque`);
+  if (typeof id === 'string' && /^[a-z][\w-]{0,39}$/i.test(id)) return;
+  throw new Error(`id ${montrer(id)} : des lettres sans accent et des chiffres`);
+}
+
 function verifierNom({ id, nom }) {
   if (absent(nom) || (typeof nom === 'string' && nom.trim() === '')) {
     throw new Error(`« ${id} », nom manque`);
   }
-  if (typeof nom === 'string') return;
-  throw new Error(`« ${id} », nom : un texte est attendu, pas ${montrer(nom)}`);
+  if (typeof nom !== 'string') {
+    throw new Error(`« ${id} », nom : un texte est attendu, pas ${montrer(nom)}`);
+  }
+  if (nom.length > LIBELLE_MAX) {
+    throw new Error(`« ${id} », nom : ${nom.length} caractères, ${LIBELLE_MAX} au plus`);
+  }
 }
 
 // Ce que l'éditeur refuse d'un contrôle « leds », avec ses phrases, et ce qu'il en montre.
-function verifierLeds({ id, forme, nombre, valeur, luminosite }) {
+function verifierLeds({ id, nom, forme, nombre, valeur, luminosite }) {
   const montree = absent(forme) ? 'bande' : forme;
   if (typeof montree !== 'string' || !Object.hasOwn(LEDS_MAX, montree)) {
     const formes = Object.keys(LEDS_MAX).join(', ');
@@ -194,6 +207,7 @@ function verifierLeds({ id, forme, nombre, valeur, luminosite }) {
   if (!Number.isFinite(force)) {
     throw new Error(`« ${id} », luminosite : un nombre est attendu, pas ${montrer(force)}`);
   }
+  verifierNom({ id, nom });
   return {
     ...{ forme: montree, luminosite: Math.min(1, Math.max(0, force)) },
     valeur: octetsDe(valeur ?? new Uint8Array(0), `« ${id} », valeur`, OCTETS_LEDS_MAX),
@@ -316,16 +330,17 @@ export function creerFausseApi(options = {}) {
   // Ce qu'un contrôle montre, une fois vérifié.
   function verifier(c) {
     if (BORNES.includes(c.type)) c.valeur = verifierNombre(c);
-    else if (c.type === 'leds') {
-      verifierNom(c);
-      Object.assign(c, verifierLeds(c));
-    } else if (c.type === 'touche') verifierNom(c);
+    else if (c.type === 'leds') Object.assign(c, verifierLeds(c));
+    else if (c.type === 'touche') verifierNom(c);
   }
   function inscrire(liste, controles, valeurs) {
     for (const { contenu, options, ...champs } of liste) {
       verifierType(champs.type, version);
+      if (Object.hasOwn(VERSION_DE, champs.type)) verifierId(champs);
       if (champs.id !== undefined) {
-        if (controles.has(champs.id)) throw new Error(`deux contrôles « ${champs.id} »`);
+        if (controles.has(champs.id)) {
+          throw new Error(`deux contrôles ont l’id « ${champs.id} »`);
+        }
         const c = { valeur: VALEURS[champs.type], erreur: null, visible: true, ...champs };
         if (champs.type === 'cadran') c.repos ??= false;
         if (champs.type === 'groupe') c.valeur = champs.ouvert ?? false;
@@ -512,7 +527,7 @@ export function creerFausseApi(options = {}) {
         if (c.type === 'touche' && champs.valeur !== undefined) {
           throw new Error(`« ${id} », valeur : elle ne se change pas, c’est l’élève qui appuie`);
         }
-        const change = { ...c, ...champs };
+        const change = { ...c, ...champs, type: c.type, id: c.id };
         if (c.type === 'touche') change.valeur = c.valeur;
         verifier(change);
         Object.assign(c, change);
@@ -555,6 +570,9 @@ export function creerFausseApi(options = {}) {
         // Une touche qui vient d'être cachée se relâche quand même.
         if (!c.visible && !(touche && valeur === false)) {
           throw new Error(`le contrôle « ${id} » est caché`);
+        }
+        if (c.type === 'leds') {
+          throw new Error(`le contrôle « ${id} » ne se règle pas : il ne fait que montrer`);
         }
         if (touche && valeur === c.valeur) return; // déjà dit
         if (c.type !== 'bouton') regler(id, valeur);
