@@ -191,6 +191,13 @@ test('le bouton : un « hold » toutes les 500 ms, même après un retard, puis 
   assert.deepEqual(etat(), [0, false]);
 });
 
+// Nommer KeycapButton branche aussi le bouton du kit A : KeycapButton() peut écouter l'autre.
+test('le bouton : son programme choisit entre lui et celui du kit A', () => {
+  const [, section] = /\n### Un bouton à garder appuyé\n([\s\S]*?)\n### /.exec(texte);
+  const [, programme] = /```python\n([\s\S]*?)```/.exec(section) ?? [];
+  assert.match(programme ?? '', /= KeycapButton\.choose\("/);
+});
+
 // Le service que l'extrait « Un service à soi » décrit, comme une ligne de la table.
 function serviceASoi() {
   const { code } = EXTRAITS.find((e) => e.code.includes('classe: 0x'));

@@ -292,6 +292,27 @@ export default {
 
 L'éditeur a déjà le bouton du kit A : cet exemple montre comment en faire un autre.
 
+Un programme pour l'essayer :
+
+```python
+from time import sleep_ms
+
+from jacdac import KeycapButton
+
+bouton = KeycapButton.choose("Appuyer sur le bouton de l'extension")
+
+while True:
+    if bouton.was_pressed():
+        print("appuyé")
+    if bouton.was_released():
+        print("relâché")
+    sleep_ms(50)
+```
+
+Un programme qui nomme `KeycapButton` branche aussi le bouton du kit A : il y en a alors deux.
+`KeycapButton()` peut prendre celui du kit, et ne rien entendre de l'autre. Avec `choose`, c'est le
+premier bouton appuyé qui est pris.
+
 ### Des LED
 
 Un contrôle `leds` dessine des LED de couleur. Il demande `interface: 3`.
@@ -321,6 +342,9 @@ panneau.changer('anneau', { luminosite: pixels.lire('brightness') });
 pixels.surEcriture('pixels', (valeur) => panneau.changer('anneau', { valeur }));
 pixels.surEcriture('brightness', (luminosite) => panneau.changer('anneau', { luminosite }));
 ```
+
+De même, un programme qui nomme `RgbRing` branche aussi l'anneau du kit A. Si `RgbRing()` allume
+celui du kit, essayer `RgbRing(1)`.
 
 Le contrôle ne fait que dessiner. Une bande de LED du commerce peut suivre un autre service,
 `ledstrip` (à confirmer), qui reçoit des commandes et non des couleurs : c'est alors à l'extension
