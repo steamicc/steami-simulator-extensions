@@ -55,6 +55,23 @@ test('la version et les branchements d’une extension', () => {
   }
 });
 
+// false n'est pas permis : l'éditeur le refuse, dans le catalogue comme dans l'extension.
+function verifierParObjet(utile) {
+  if ('parObjet' in utile) assert.equal(utile.parObjet, true, 'utile.parObjet vaut true');
+}
+
+test('utile.parObjet vaut true, ou n’est pas là', () => {
+  const avec = (utile) => ({ interface: 1, nom: 'Vibreur', utile, demarrer() {} });
+  for (const utile of [undefined, {}, { classes: ['Haptic'] }, { parObjet: true }]) {
+    creerFausseApi(avec(utile));
+    verifierParObjet(utile ?? {});
+  }
+  for (const parObjet of [false, 'oui', 1]) {
+    assert.throws(() => creerFausseApi(avec({ parObjet })), /utile\.parObjet : true est attendu/);
+    assert.throws(() => verifierParObjet({ parObjet }), /utile\.parObjet vaut true/);
+  }
+});
+
 for (const { id, nom, utile = {}, ...reste } of CATALOGUE) {
   test(`${id} : un seul fichier, le nom et l’utilité du catalogue, un README`, async () => {
     assert.match(id, /^[a-z0-9]+(-[a-z0-9]+)*$/);
@@ -63,6 +80,7 @@ for (const { id, nom, utile = {}, ...reste } of CATALOGUE) {
     verifierVersion(extension, reste);
     assert.equal(extension.nom, nom);
     assert.deepEqual(extension.utile ?? {}, utile);
+    verifierParObjet(utile);
     assert.equal(typeof extension.demarrer, 'function');
     const code = lire(chemin);
     assert.ok(Buffer.byteLength(code) <= TAILLE_MAX);

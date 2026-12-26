@@ -243,7 +243,7 @@ const BRANCHEMENTS = ['radio', 'jacdac'];
 const NOM_MAX = 40;
 
 // L'en-tête d'une extension entière.
-function verifierEntete({ interface: version, nom }) {
+function verifierEntete({ interface: version, nom, utile }) {
   if (!VERSIONS.includes(version)) {
     const lues = new Intl.ListFormat('fr').format(VERSIONS.map(String)); // 1, 2 et 3
     throw new Error(
@@ -256,6 +256,10 @@ function verifierEntete({ interface: version, nom }) {
   }
   if (nom.length > NOM_MAX) {
     throw new Error(`nom : ${nom.length} caractères, ${NOM_MAX} au plus`);
+  }
+  const parObjet = utile?.parObjet;
+  if (!absent(parObjet) && parObjet !== true) {
+    throw new Error(`utile.parObjet : true est attendu, pas ${montrer(parObjet)}`);
   }
 }
 
