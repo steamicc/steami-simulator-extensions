@@ -14,11 +14,14 @@ module.exports = {
       [
         // The devices of extensions/.
         'env-sensor',
+        'line-sensor',
         'moisture-sensor',
         'radio',
         'servo',
         'solar-sensor',
+        'sonar-sensor',
         'telephone',
+        'ultrasonic-sensor',
         'xiaomi',
         // Areas of the repository.
         'ci',
