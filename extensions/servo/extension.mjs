@@ -25,8 +25,8 @@ function demarrer({ jacdac, panneau }) {
   );
 
   for (const { service, id } of bras) {
-    // Un angle hors des bornes est ramené à la borne : un vrai module relit 0 après -30. Pour plus de
-    // 180, c'est une supposition.
+    // Un angle hors des bornes est ramené à la borne : un vrai module relit 0 après -30, et 180 après
+    // 181, 200 ou 360.
     service.surEcriture('angle', (degres) => {
       const angle = Math.min(ANGLES.max, Math.max(ANGLES.min, degres));
       if (angle !== degres) service.changer('angle', angle);
