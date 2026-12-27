@@ -1,0 +1,19 @@
+APPAREILS 3
+APPAREIL e2c4f8a46d3efddc produit 1033734884 redemarrages 5
+ SERVICE 1 126f00e0
+  001 0d
+  007 c800
+  080 00
+  081 0f00
+  082 0100
+  180 0d
+  181 2c01
+APPAREIL e316e05b841e6429 produit 1015787249 redemarrages 7
+ SERVICE 1 1fa4c95a
+  001 01
+  181 01
+APPAREIL e43f9278beed69dd produit 1015787249 redemarrages 10
+ SERVICE 1 1fa4c95a
+  001 01
+  181 01
+FIN

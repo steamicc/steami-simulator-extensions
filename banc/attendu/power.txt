@@ -1,0 +1,10 @@
+APPAREILS 2
+APPAREIL e2c4f8a46d3efddc produit 1015787249 redemarrages 5
+ SERVICE 1 1fa4c95a
+  001 01
+  181 01
+APPAREIL e316e05b841e6429 produit 1015787249 redemarrages 7
+ SERVICE 1 1fa4c95a
+  001 01
+  181 01
+FIN
