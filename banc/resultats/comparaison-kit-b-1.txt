@@ -1,0 +1,42 @@
+
+== power (produit 1015787249)
+  ÉCART  service 1, 007  : vrai 8403 | simulé pas de réponse
+
+== power (produit 1015787249)
+  ÉCART  service 1, 007  : vrai 8403 | simulé pas de réponse
+
+== rgb-strip (produit 1033734884)
+  ÉCART  service 1, 001 luminosité : vrai 15 /255  (0f) | simulé 13 /255  (0d)
+  ÉCART  service 1, 081 longueur : vrai 32 LED  (2000) | simulé 15 LED  (0f00)
+  ÉCART  service 1, 107  : vrai 01 | simulé pas de réponse
+  ÉCART  service 1, 180 luminosité réelle : vrai 15 /255  (0f) | simulé 13 /255  (0d)
+  ÉCART  service 1, 181 longueur max : vrai 32 LED  (2000) | simulé 300 LED  (2c01)
+
+== haptic (produit 837852806)
+
+== accelerometer (produit 1031216668)
+  ÉCART  service 1, 001  : vrai 01 | simulé pas de réponse
+  ÉCART  service 1, 004  : vrai 00000000 | simulé 64000000
+  mesure service 1, 101 forces brutes : vrai -0.1479 ; -0.002911 ; 0.9692 g  (00a2fdff14f4ffff00820f00) | simulé 0 ; 0 ; 1 g  (000000000000000000001000)
+
+== servo (produit 918447378)
+  ÉCART  service 1, 083  : vrai f401 | simulé pas de réponse
+  ÉCART  service 2, 083  : vrai f401 | simulé pas de réponse
+
+== env-sensor (produit 998683858)
+  ÉCART  service 1, 001  : vrai 01 | simulé pas de réponse
+  ÉCART  service 1, 004  : vrai e8030000 | simulé 64000000
+  mesure service 1, 101 mesure : vrai 18.29 °C  (24490000) | simulé 22 °C  (00580000)
+  ÉCART  service 1, 103  : vrai 00000000 | simulé pas de réponse
+  ÉCART  service 1, 104 min : vrai -40 °C  (0160ffff) | simulé -10 °C  (00d8ffff)
+  ÉCART  service 1, 105 max : vrai 85 °C  (00540100) | simulé 50 °C  (00c80000)
+  ÉCART  service 1, 106 erreur : vrai 0.4004 °C  (9a010000) | simulé pas de réponse
+  ÉCART  service 2, 001  : vrai 01 | simulé pas de réponse
+  ÉCART  service 2, 004  : vrai e8030000 | simulé 64000000
+  mesure service 2, 101 mesure : vrai 40.99 %  (f5a30000) | simulé 45 %  (00b40000)
+  ÉCART  service 2, 103  : vrai 00000000 | simulé pas de réponse
+  ÉCART  service 2, 106 erreur : vrai 2 %  (00080000) | simulé pas de réponse
+
+== relay (produit 830413461)
+
+21 écart(s)
