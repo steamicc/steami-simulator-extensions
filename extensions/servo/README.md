@@ -38,8 +38,9 @@ et n'est comparée à un vrai module que pour ses limites. La vitesse de l'aigui
 est un ordre de grandeur. Dans le simulateur, les servomoteurs tournent même sans le module Power ;
 avec les vrais, le brancher.
 
-Relevé sur un vrai module : ses limites sont 0 et 180°, et un angle négatif est ramené à 0, qui est
-aussi l'angle relu. Au-dessus de 180°, le retour à 180 est une supposition, pas encore essayée.
+Relevé sur un vrai module, sans servomoteur branché : ses limites sont 0 et 180°. Un angle négatif
+est ramené à 0 et un angle plus grand que 180° à 180, qui sont aussi les angles relus, que la sortie
+soit activée ou non.
 
 Un détail de la norme n'est pas simulé, et la classe `Servo` ne s'en sert pas : le registre `offset`
 ne décale pas l'aiguille.
