@@ -23,7 +23,8 @@ test('un module à deux services, la température puis l’humidité', () => {
     },
   ]);
   assert.deepEqual(mesures(), [22, 45]);
-  assert.equal(essai.lire(0, AIR, 'min_temperature'), -10);
+  assert.equal(essai.lire(0, AIR, 'min_temperature'), -40);
+  assert.equal(essai.lire(0, AIR, 'max_temperature'), 85);
   assert.equal(essai.lire(0, EAU, 'max_humidity'), 100);
 });
 

@@ -66,8 +66,18 @@ test('une autre longueur : la bande change, et repart éteinte', () => {
   assert.equal(allumees(), 30);
   essai.ecrire(0, 0, 'num_pixels', 0);
   assert.equal(nombre(), 1);
-  essai.ecrire(0, 0, 'num_pixels', 1000);
-  assert.equal(nombre(), 300);
+});
+
+test('plus de 32 LED demandées : la bande en a 32, comme la vraie', () => {
+  const { essai, nombre, allumees, montrer } = poser();
+  assert.equal(essai.lire(0, 0, 'max_pixels'), 32);
+  for (const demandee of [33, 75, 1000]) {
+    essai.ecrire(0, 0, 'num_pixels', 10);
+    essai.ecrire(0, 0, 'num_pixels', demandee);
+    assert.deepEqual([nombre(), essai.lire(0, 0, 'num_pixels')], [32, 32]);
+  }
+  montrer(Array(32).fill(ROUGE));
+  assert.equal(allumees(), 32);
 });
 
 test('peu de couleurs se répètent, et rien ne se voit avant « montrer »', () => {

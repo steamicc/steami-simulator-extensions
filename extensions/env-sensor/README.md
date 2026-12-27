@@ -24,5 +24,6 @@ while True:
 
 L'extension est écrite d'après la norme Jacdac
 ([température](https://jacdac.github.io/jacdac-docs/services/temperature/),
-[humidité](https://jacdac.github.io/jacdac-docs/services/humidity/)), et n'est pas encore comparée à un
-vrai module. Les bornes des curseurs sont un choix de l'extension, pas les limites du vrai capteur.
+[humidité](https://jacdac.github.io/jacdac-docs/services/humidity/)). Un vrai module annonce de -40 à
+85 °C, à 0,4 °C près, et de 0 à 100 % d'humidité, à 2 % près. Le curseur de température s'arrête à -10
+et 50 °C, plus près de ce qui se rencontre en classe.
