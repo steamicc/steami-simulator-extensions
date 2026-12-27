@@ -25,6 +25,7 @@ Une extension peut aussi être un module Jacdac, branché sur la carte simulée 
 | [RGB Strip](extensions/rgb-strip/README.md)                   | un programme qui allume une bande de LED avec `jacdac.RgbStrip`                       |
 | [Accelerometer](extensions/accelerometer/README.md)           | un programme qui mesure une inclinaison avec `jacdac.Accelerometer`                   |
 | [Module Power](extensions/power/README.md)                    | les modules qui demandent plus de courant : `Servo`, `Relay` et `RgbStrip`            |
+| [pH Sensor](extensions/ph-sensor/README.md)                   | un programme qui mesure le pH du liquide avec `jacdac.PhSensor`                       |
 
 ## Écrire son extension
 
@@ -69,6 +70,25 @@ npm run format
 Pour essayer ce dépôt dans une copie locale de
 [l'éditeur](https://github.com/steamicc/micropython-steami-editor) :
 `EXTENSIONS_LOCALES=<ce dossier> npm run dev -w apps/editor`.
+
+### Générer un capteur Jacdac
+
+Quand le module est dans le catalogue de Jacdac, et que sa classe existe dans la bibliothèque, une
+commande écrit l'extension, son essai et son `README.md`, puis fait les inscriptions de « Ajouter un
+appareil » :
+
+```bash
+npm run new-sensor -- PhSensor --product 931094303 --measures "le pH du liquide" --method ph
+```
+
+- `PhSensor` : la classe de la bibliothèque ; `--product` : le numéro du module dans
+  [devices.json](https://github.com/microsoft/jacdac/blob/main/dist/devices.json) ;
+- `--measures` : ce que mesure le capteur, avec son article ;
+- `--method` : la méthode de la classe, quand elle n'a pas le nom du registre ;
+- `--range min,max,départ[,pas]` : le curseur, quand l'unité ne suffit pas à le choisir.
+
+Elle ne connaît que les capteurs simples : un seul service, dont la mesure est un nombre. Les autres
+modules s'écrivent à la main. Relire ensuite les textes et les bornes du curseur.
 
 ### Ajouter un appareil
 

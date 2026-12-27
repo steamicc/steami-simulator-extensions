@@ -85,5 +85,11 @@
     "nom": "Module Power",
     "branchements": ["jacdac"],
     "utile": { "classes": ["PowerModule"], "avec": ["Servo", "Relay", "RgbStrip"] }
+  },
+  {
+    "id": "ph-sensor",
+    "nom": "pH Sensor",
+    "branchements": ["jacdac"],
+    "utile": { "classes": ["PhSensor"], "parObjet": true }
   }
 ]

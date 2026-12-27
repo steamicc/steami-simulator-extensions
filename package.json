@@ -9,6 +9,7 @@
   "scripts": {
     "prepare": "husky",
     "test": "node --test --test-timeout=30000 \"extensions/**/*.test.mjs\" \"outils/*.test.mjs\" \"scripts/*.test.mjs\"",
+    "new-sensor": "node scripts/module-jacdac.mjs",
     "lint": "eslint .",
     "format": "prettier --write .",
     "format:check": "prettier --check ."

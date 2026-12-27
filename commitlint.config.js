@@ -18,6 +18,7 @@ module.exports = {
         'haptic',
         'line-sensor',
         'moisture-sensor',
+        'ph-sensor',
         'power',
         'radio',
         'relay',
