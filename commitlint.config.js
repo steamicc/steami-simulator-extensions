@@ -13,8 +13,11 @@ module.exports = {
       'always',
       [
         // The devices of extensions/.
+        'env-sensor',
+        'moisture-sensor',
         'radio',
         'servo',
+        'solar-sensor',
         'telephone',
         'xiaomi',
         // Areas of the repository.
