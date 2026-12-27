@@ -4,7 +4,7 @@ import test from 'node:test';
 import { creerFausseApi } from '../../outils/fausse-api.mjs';
 import extension from './extension.mjs';
 
-const [SERVO, POWER] = [0, 1]; // les modules, dans l'ordre de l'extension
+const SERVO = 0; // le module
 
 function poser() {
   const api = creerFausseApi(extension);
@@ -22,16 +22,12 @@ function poser() {
   };
 }
 
-test('un module à deux sorties, et son module Power qui compte pour deux', () => {
+test('un module à deux sorties', () => {
   const { essai } = poser();
   assert.deepEqual(essai.modules, [
     {
       ...{ nom: 'Servo', produit: 918447378, appareils: 1, branche: true },
       services: ['servo', 'servo'],
-    },
-    {
-      ...{ nom: 'Module Power', produit: 1015787249, appareils: 2, branche: true },
-      services: ['power'],
     },
   ]);
   for (const sortie of [0, 1]) {
@@ -39,7 +35,6 @@ test('un module à deux sorties, et son module Power qui compte pour deux', () =
     assert.equal(essai.lire(SERVO, sortie, 'max_angle'), 180);
     assert.equal(essai.lire(SERVO, sortie, 'enabled'), false);
   }
-  assert.equal(essai.lire(POWER, 0, 'power_status'), 1, 'POWERING');
 });
 
 test('au départ, deux cadrans de 0 à 180°, au repos', () => {
@@ -121,19 +116,6 @@ test('débranché, puis rebranché : au repos, jusqu’à ce que le programme le
     [angles(), repos()],
     [
       [120, 30],
-      [false, true],
-    ],
-  );
-});
-
-test('débrancher le module Power ne change pas les cadrans', () => {
-  const { essai, angles, repos, tourner } = poser();
-  tourner(1, 90);
-  essai.brancher(POWER, false);
-  assert.deepEqual(
-    [angles(), repos()],
-    [
-      [90, 0],
       [false, true],
     ],
   );

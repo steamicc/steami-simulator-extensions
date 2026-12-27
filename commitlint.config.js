@@ -14,9 +14,13 @@ module.exports = {
       [
         // The devices of extensions/.
         'env-sensor',
+        'haptic',
         'line-sensor',
         'moisture-sensor',
+        'power',
         'radio',
+        'relay',
+        'rgb-strip',
         'servo',
         'solar-sensor',
         'sonar-sensor',
