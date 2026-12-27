@@ -13,6 +13,7 @@ module.exports = {
       'always',
       [
         // The devices of extensions/.
+        'accelerometer',
         'env-sensor',
         'haptic',
         'line-sensor',
