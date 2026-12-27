@@ -8,12 +8,15 @@ de la carte.
 Une extension peut aussi être un module Jacdac, branché sur la carte simulée :
 [docs/interface.md](docs/interface.md#des-modules-jacdac).
 
-| Appareil                                                      | Pour                                                                   |
-| ------------------------------------------------------------- | ---------------------------------------------------------------------- |
-| [Carte radio](extensions/carte-radio/README.md)               | un programme qui utilise `steami.Radio`, sans deuxième carte           |
-| [Thermomètre Xiaomi](extensions/thermometre-xiaomi/README.md) | un programme qui utilise le module `xiaomi_ble`, sans vrai thermomètre |
-| [Téléphone](extensions/telephone/README.md)                   | un programme qui attend une connexion Bluetooth, sans vrai téléphone   |
-| [Servo](extensions/servo/README.md)                           | un programme qui utilise `jacdac.Servo`, sans le module Servo du kit B |
+| Appareil                                                      | Pour                                                                                  |
+| ------------------------------------------------------------- | ------------------------------------------------------------------------------------- |
+| [Carte radio](extensions/carte-radio/README.md)               | un programme qui utilise `steami.Radio`, sans deuxième carte                          |
+| [Thermomètre Xiaomi](extensions/thermometre-xiaomi/README.md) | un programme qui utilise le module `xiaomi_ble`, sans vrai thermomètre                |
+| [Téléphone](extensions/telephone/README.md)                   | un programme qui attend une connexion Bluetooth, sans vrai téléphone                  |
+| [Servo](extensions/servo/README.md)                           | un programme qui utilise `jacdac.Servo`, sans le module Servo du kit B                |
+| [Env Sensor](extensions/env-sensor/README.md)                 | un programme qui mesure la température et l'humidité de l'air avec `jacdac.EnvSensor` |
+| [Moisture Sensor](extensions/moisture-sensor/README.md)       | un programme qui mesure l'humidité du sol avec `jacdac.MoistureSensor`                |
+| [Solar Sensor](extensions/solar-sensor/README.md)             | un programme qui mesure la lumière avec `jacdac.SolarSensor`                          |
 
 ## Écrire son extension
 

@@ -19,5 +19,23 @@
     "nom": "Servo",
     "branchements": ["jacdac"],
     "utile": { "classes": ["Servo"] }
+  },
+  {
+    "id": "env-sensor",
+    "nom": "Env Sensor",
+    "branchements": ["jacdac"],
+    "utile": { "classes": ["EnvSensor"], "parObjet": true }
+  },
+  {
+    "id": "moisture-sensor",
+    "nom": "Moisture Sensor",
+    "branchements": ["jacdac"],
+    "utile": { "classes": ["MoistureSensor"], "parObjet": true }
+  },
+  {
+    "id": "solar-sensor",
+    "nom": "Solar Sensor",
+    "branchements": ["jacdac"],
+    "utile": { "classes": ["SolarSensor"], "parObjet": true }
   }
 ]
