@@ -1,0 +1,36 @@
+# rgb-strip-longueur.py : 10, 32, 33, 75, 32
+10 accuse True relu b'\n\x00' max b' \x00' redemarrages 15
+   2 s apres : relu b'\n\x00' compteur [15]
+32 accuse True relu b' \x00' max b' \x00' redemarrages 15
+   2 s apres : relu b' \x00' compteur [15]
+33 accuse True relu b' \x00' max b' \x00' redemarrages 15
+   2 s apres : relu b' \x00' compteur [15]
+75 accuse True relu b' \x00' max b' \x00' redemarrages 15
+   2 s apres : relu b' \x00' compteur [15]
+32 accuse True relu b' \x00' max b' \x00' redemarrages 15
+   2 s apres : relu b' \x00' compteur [15]
+FIN
+# meme programme, second passage
+10 accuse True relu b'\n\x00' max b' \x00' redemarrages 15
+   2 s apres : relu b'\n\x00' compteur [15]
+32 accuse True relu b' \x00' max b' \x00' redemarrages 15
+   2 s apres : relu b' \x00' compteur [15]
+33 accuse True relu b' \x00' max b' \x00' redemarrages 15
+   2 s apres : relu b' \x00' compteur [15]
+75 accuse True relu b' \x00' max b' \x00' redemarrages 15
+   2 s apres : relu b' \x00' compteur [15]
+32 accuse True relu b' \x00' max b' \x00' redemarrages 15
+   2 s apres : relu b' \x00' compteur [15]
+FIN
+# meme programme avec 10, 33, 10, 75, 32
+10 accuse True relu b'\n\x00' max b' \x00' redemarrages 15
+   2 s apres : relu b'\n\x00' compteur [15]
+33 accuse True relu b' \x00' max b' \x00' redemarrages 15
+   2 s apres : relu b' \x00' compteur [15]
+10 accuse True relu b'\n\x00' max b' \x00' redemarrages 15
+   2 s apres : relu b'\n\x00' compteur [15]
+75 accuse True relu b' \x00' max b' \x00' redemarrages 15
+   2 s apres : relu b' \x00' compteur [15]
+32 accuse True relu b' \x00' max b' \x00' redemarrages 15
+   2 s apres : relu b' \x00' compteur [15]
+FIN
