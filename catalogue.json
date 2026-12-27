@@ -55,5 +55,29 @@
     "nom": "Line Sensor",
     "branchements": ["jacdac"],
     "utile": { "classes": ["LineSensor"], "parObjet": true }
+  },
+  {
+    "id": "relay",
+    "nom": "Relay",
+    "branchements": ["jacdac"],
+    "utile": { "classes": ["Relay"], "parObjet": true }
+  },
+  {
+    "id": "haptic",
+    "nom": "Haptic",
+    "branchements": ["jacdac"],
+    "utile": { "classes": ["Haptic"], "parObjet": true }
+  },
+  {
+    "id": "rgb-strip",
+    "nom": "RGB Strip",
+    "branchements": ["jacdac"],
+    "utile": { "classes": ["RgbStrip"], "parObjet": true }
+  },
+  {
+    "id": "power",
+    "nom": "Module Power",
+    "branchements": ["jacdac"],
+    "utile": { "classes": ["PowerModule"], "avec": ["Servo", "Relay", "RgbStrip"] }
   }
 ]

@@ -8,9 +8,9 @@ Le module Servo du kit B de KittenBot, virtuel, pour essayer un programme qui ut
 - **au repos** : aucun programme n'a commandé cette sortie depuis que le module est branché. À l'arrêt
   du programme, le servomoteur reste alimenté et garde son dernier angle.
 
-Le module Power du kit est branché avec lui, car un servomoteur demande plus de courant que la carte
-n'en donne. Débrancher « Module Power », puis relancer le programme : la bibliothèque le réclame,
-avec le message J05.
+Le [module Power](../power/README.md) du kit vient avec lui, car un servomoteur demande plus de courant
+que la carte n'en donne. Débrancher « Module Power », puis relancer le programme : la bibliothèque le
+réclame, avec le message J05.
 
 ## Un programme d'exemple
 

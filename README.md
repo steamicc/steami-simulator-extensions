@@ -20,6 +20,10 @@ Une extension peut aussi être un module Jacdac, branché sur la carte simulée 
 | [Sonar Sensor](extensions/sonar-sensor/README.md)             | un programme qui mesure une distance avec `jacdac.SonarSensor`                        |
 | [Ultrasonic Sensor](extensions/ultrasonic-sensor/README.md)   | un programme qui mesure une distance avec `jacdac.UltrasonicSensor`                   |
 | [Line Sensor](extensions/line-sensor/README.md)               | un programme qui suit une ligne avec `jacdac.LineSensor`                              |
+| [Relay](extensions/relay/README.md)                           | un programme qui ouvre et ferme un contact avec `jacdac.Relay`                        |
+| [Haptic](extensions/haptic/README.md)                         | un programme qui fait vibrer avec `jacdac.Haptic`                                     |
+| [RGB Strip](extensions/rgb-strip/README.md)                   | un programme qui allume une bande de LED avec `jacdac.RgbStrip`                       |
+| [Module Power](extensions/power/README.md)                    | les modules qui demandent plus de courant : `Servo`, `Relay` et `RgbStrip`            |
 
 ## Écrire son extension
 
@@ -71,7 +75,8 @@ Pour essayer ce dépôt dans une copie locale de
 2. L'inscrire dans `catalogue.json` : `id`, `nom`, et `utile` (les classes de `steami` ou de
    `jacdac`, les modules ou les fonctions qui font dire au menu « utile pour ce programme »), comme
    dans l'extension. À partir de `interface: 2`, y répéter aussi ses `branchements`. Un module Jacdac se
-   branche seul quand un programme prend une de ses `classes` à `jacdac`.
+   branche seul quand un programme prend une de ses `classes` à `jacdac`. `avec` donne les classes des
+   modules qu'il accompagne.
 3. Ajouter son nom aux scopes de `commitlint.config.js`.
 
 ### Publier

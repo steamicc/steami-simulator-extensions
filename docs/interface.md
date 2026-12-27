@@ -838,6 +838,27 @@ avec ses réglages.
 - Seulement pour une extension qui branche **un** module : l'extension entière est ajoutée deux fois.
 - `parObjet` vaut `true`, ou n'est pas là : `false` est refusé.
 
+### Un module qui en accompagne d'autres
+
+Un module peut être utile à un programme qui ne le nomme pas. Le module Power alimente un servomoteur ou
+un relais : `avec` donne les classes de ces modules.
+
+```js
+export default {
+  interface: 2,
+  nom: 'Alimentation',
+  branchements: ['jacdac'],
+  utile: { classes: ['PowerModule'], avec: ['Servo', 'Relay', 'RgbStrip'] },
+  demarrer({ jacdac }) {
+    jacdac.brancher({ services: ['power'] });
+  },
+};
+```
+
+- L'extension du site arrive alors avec eux, une seule fois, et part avec le dernier.
+- Elle ne vient pas si une autre extension donne déjà une de ses `classes`.
+- Pour une extension d'ailleurs, `avec` la place seulement en premier dans le menu.
+
 ### Les formats
 
 Le format d'un registre, d'une commande ou d'un évènement dit quelle valeur il contient, et sur
