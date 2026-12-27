@@ -4,7 +4,7 @@ La bande de LED du kit B de KittenBot, virtuelle, pour essayer un programme qui 
 `RgbStrip` de `jacdac` sans avoir le module.
 
 - **LED** : les couleurs demandées par le programme. La bande a 15 LED, ou le nombre donné par
-  `RgbStrip(length=30)`, 75 au plus avec la bibliothèque.
+  `RgbStrip(length=30)`, 32 au plus : le module n'en commande pas davantage.
 
 Le [module Power](../power/README.md) vient avec elle.
 
@@ -30,6 +30,8 @@ while True:
 ## Et le vrai module ?
 
 L'extension est écrite d'après la
-[norme Jacdac](https://jacdac.github.io/jacdac-docs/services/ledstrip/), et n'est pas encore comparée à un
-vrai module. Celui-ci comprend aussi des animations, que la bibliothèque n'envoie pas : l'extension les
+[norme Jacdac](https://jacdac.github.io/jacdac-docs/services/ledstrip/). La longueur est comparée à
+un vrai module, qui se règle à 32 LED quand le programme en demande plus ; les couleurs ne le sont
+pas encore. Au-delà de 32, `num_pixels()` donne ici le nombre demandé, et 32 avec le vrai module. Le
+vrai module comprend aussi des animations, que la bibliothèque n'envoie pas : l'extension les
 ignore. Elle ne baisse pas non plus la lumière quand le courant demandé dépasse la limite.

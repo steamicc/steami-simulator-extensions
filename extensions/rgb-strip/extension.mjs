@@ -2,10 +2,10 @@
 //
 // « RGB Strip » : la bande de LED du kit B de KittenBot. Le module reçoit de petits programmes de
 // lumière ; l'extension comprend ceux qu'envoie la bibliothèque : des couleurs, puis « montrer ».
-// Écrit d'après la norme Jacdac (https://jacdac.github.io/jacdac-docs/services/ledstrip/), pas encore
-// comparé à un vrai module.
+// Écrit d'après la norme Jacdac (https://jacdac.github.io/jacdac-docs/services/ledstrip/) ; la longueur
+// est comparée à un vrai module.
 
-const LED_MAX = 300; // ce que le panneau sait dessiner
+const LED_MAX = 32; // un vrai module se règle à 32 quand on lui en demande plus
 
 // Les octets d'un programme de lumière.
 const COULEURS = 0xd0; // « setall » : répéter des couleurs sur toute la bande
@@ -66,7 +66,10 @@ function demarrer({ jacdac, panneau }) {
     if (resultat.montrees) panneau.changer('leds', { valeur: resultat.montrees });
   });
   bande.surEcriture('brightness', regler);
-  bande.surEcriture('num_pixels', eteindre);
+  bande.surEcriture('num_pixels', () => {
+    bande.changer('num_pixels', nombre()); // la longueur retenue, après l'accusé
+    eteindre();
+  });
   // Débranchée, la bande s'éteint, à la longueur qu'elle avait ; rebranchée, elle repart de zéro.
   module.surBranchement((branche) => {
     if (!branche) panneau.changer('leds', { valeur: new Uint8Array(leds.length) });

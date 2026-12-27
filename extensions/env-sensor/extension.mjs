@@ -3,7 +3,7 @@
 // « Env Sensor » : le module Env Sensor du kit B de KittenBot, qui mesure la température et l'humidité
 // de l'air. Écrit d'après la norme Jacdac ; le numéro de produit vient d'un vrai module.
 
-const TEMPERATURE = { min: -10, max: 50 }; // °C : ce que règle le curseur, pas les limites du vrai
+const TEMPERATURE = { min: -10, max: 50 }; // °C : ce que règle le curseur
 const HUMIDITE = { min: 0, max: 100 }; // %
 
 function demarrer({ jacdac, panneau }) {
@@ -12,11 +12,12 @@ function demarrer({ jacdac, panneau }) {
     services: [
       {
         service: 'temperature',
-        valeurs: { min_temperature: TEMPERATURE.min, max_temperature: TEMPERATURE.max },
+        // Ce qu'annonce un vrai module.
+        valeurs: { min_temperature: -40, max_temperature: 85, temperature_error: 0.4 },
       },
       {
         service: 'humidity',
-        valeurs: { min_humidity: HUMIDITE.min, max_humidity: HUMIDITE.max },
+        valeurs: { min_humidity: HUMIDITE.min, max_humidity: HUMIDITE.max, humidity_error: 2 },
       },
     ],
   });
