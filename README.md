@@ -23,6 +23,7 @@ Une extension peut aussi être un module Jacdac, branché sur la carte simulée 
 | [Relay](extensions/relay/README.md)                           | un programme qui ouvre et ferme un contact avec `jacdac.Relay`                        |
 | [Haptic](extensions/haptic/README.md)                         | un programme qui fait vibrer avec `jacdac.Haptic`                                     |
 | [RGB Strip](extensions/rgb-strip/README.md)                   | un programme qui allume une bande de LED avec `jacdac.RgbStrip`                       |
+| [Accelerometer](extensions/accelerometer/README.md)           | un programme qui mesure une inclinaison avec `jacdac.Accelerometer`                   |
 | [Module Power](extensions/power/README.md)                    | les modules qui demandent plus de courant : `Servo`, `Relay` et `RgbStrip`            |
 
 ## Écrire son extension

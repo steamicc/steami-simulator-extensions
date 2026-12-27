@@ -75,6 +75,12 @@
     "utile": { "classes": ["RgbStrip"], "parObjet": true }
   },
   {
+    "id": "accelerometer",
+    "nom": "Accelerometer",
+    "branchements": ["jacdac"],
+    "utile": { "classes": ["Accelerometer"], "parObjet": true }
+  },
+  {
     "id": "power",
     "nom": "Module Power",
     "branchements": ["jacdac"],
