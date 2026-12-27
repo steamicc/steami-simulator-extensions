@@ -34,10 +34,12 @@ while True:
 ## Et le vrai module ?
 
 L'extension est écrite d'après la [norme Jacdac](https://jacdac.github.io/jacdac-docs/services/servo/),
-et n'est pas encore comparée à un vrai module. La vitesse de l'aiguille, 400° par seconde, est un
-ordre de grandeur. Dans le simulateur, les servomoteurs tournent même sans le module Power ; avec
-les vrais, le brancher.
+et n'est comparée à un vrai module que pour ses limites. La vitesse de l'aiguille, 400° par seconde,
+est un ordre de grandeur. Dans le simulateur, les servomoteurs tournent même sans le module Power ;
+avec les vrais, le brancher.
 
-Deux détails de la norme ne sont pas simulés, et la classe `Servo` ne s'en sert pas : le registre
-`offset` ne décale pas l'aiguille, et le registre `angle`, relu, donne l'angle demandé, même hors des
-bornes.
+Relevé sur un vrai module : ses limites sont 0 et 180°, et un angle négatif est ramené à 0, qui est
+aussi l'angle relu. Au-dessus de 180°, le retour à 180 est une supposition, pas encore essayée.
+
+Un détail de la norme n'est pas simulé, et la classe `Servo` ne s'en sert pas : le registre `offset`
+ne décale pas l'aiguille.

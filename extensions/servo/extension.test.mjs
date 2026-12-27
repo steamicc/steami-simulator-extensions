@@ -74,6 +74,16 @@ test('le bras s’arrête à 0 et à 180°', () => {
   assert.deepEqual(angles(), [180, 0]);
 });
 
+test('un angle hors des bornes est relu à la borne, un autre comme il est écrit', () => {
+  const { essai, tourner } = poser();
+  const relus = () => [0, 1].map((sortie) => essai.lire(SERVO, sortie, 'angle'));
+  tourner(1, 200);
+  tourner(2, -30);
+  assert.deepEqual(relus(), [180, 0]);
+  tourner(1, 45.5);
+  assert.deepEqual(relus(), [45.5, 0]);
+});
+
 test('« enabled » à faux : cette sortie est au repos, là où elle était', () => {
   const { essai, angles, repos, tourner } = poser();
   tourner(1, 90);
