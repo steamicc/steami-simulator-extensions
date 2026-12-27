@@ -37,5 +37,23 @@
     "nom": "Solar Sensor",
     "branchements": ["jacdac"],
     "utile": { "classes": ["SolarSensor"], "parObjet": true }
+  },
+  {
+    "id": "sonar-sensor",
+    "nom": "Sonar Sensor",
+    "branchements": ["jacdac"],
+    "utile": { "classes": ["SonarSensor"], "parObjet": true }
+  },
+  {
+    "id": "ultrasonic-sensor",
+    "nom": "Ultrasonic Sensor",
+    "branchements": ["jacdac"],
+    "utile": { "classes": ["UltrasonicSensor"], "parObjet": true }
+  },
+  {
+    "id": "line-sensor",
+    "nom": "Line Sensor",
+    "branchements": ["jacdac"],
+    "utile": { "classes": ["LineSensor"], "parObjet": true }
   }
 ]

@@ -17,6 +17,9 @@ Une extension peut aussi être un module Jacdac, branché sur la carte simulée 
 | [Env Sensor](extensions/env-sensor/README.md)                 | un programme qui mesure la température et l'humidité de l'air avec `jacdac.EnvSensor` |
 | [Moisture Sensor](extensions/moisture-sensor/README.md)       | un programme qui mesure l'humidité du sol avec `jacdac.MoistureSensor`                |
 | [Solar Sensor](extensions/solar-sensor/README.md)             | un programme qui mesure la lumière avec `jacdac.SolarSensor`                          |
+| [Sonar Sensor](extensions/sonar-sensor/README.md)             | un programme qui mesure une distance avec `jacdac.SonarSensor`                        |
+| [Ultrasonic Sensor](extensions/ultrasonic-sensor/README.md)   | un programme qui mesure une distance avec `jacdac.UltrasonicSensor`                   |
+| [Line Sensor](extensions/line-sensor/README.md)               | un programme qui suit une ligne avec `jacdac.LineSensor`                              |
 
 ## Écrire son extension
 
