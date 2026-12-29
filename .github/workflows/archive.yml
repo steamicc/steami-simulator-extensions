@@ -23,7 +23,7 @@ name: Archive
 # dry_run stops there.
 #
 # Downstream: once the release is published, the robot of the editor
-# (steamicc/micropython-steami-editor, suivre-extensions.yml) is run, which pins the
+# (steamicc/micropython-steami-editor, epinglages.yml) is run, which pins the
 # archive (version and sha256).
 on:
   workflow_call:
@@ -242,7 +242,7 @@ jobs:
             exit 0
           fi
           # One target per "<repo> <bot>" string; a failed target does not stop the next ones.
-          for target in "micropython-steami-editor suivre-extensions.yml"; do
+          for target in "micropython-steami-editor epinglages.yml"; do
             read -r repo workflow <<<"$target"
             gh workflow run "$workflow" -R "steamicc/$repo" \
               || echo "::warning::Bot $workflow of steamicc/$repo not triggered: its cron will take over (check the App's Actions write permission and its installation on this repository)."
