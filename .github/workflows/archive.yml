@@ -65,6 +65,7 @@ jobs:
   archive:
     name: Build, attach and publish the archive
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     env:
       TAG: ${{ inputs.tag }}
       REPO: ${{ github.repository }}
