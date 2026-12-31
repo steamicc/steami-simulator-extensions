@@ -1,7 +1,6 @@
 name: CI
 
-# The names of the jobs are the required status checks of the ruleset on main:
-# keep them stable.
+# The job `ci-ok` is the required status check of the ruleset on main: keep its name.
 on:
   push:
     branches: [main]
@@ -74,3 +73,18 @@ jobs:
         run: |
           node scripts/archive.mjs build --tag v0.0.0 --out essai.zip
           node scripts/archive.mjs verify --zip essai.zip
+
+  # Green when all the other jobs of the workflow are. Required check: do not rename it.
+  ci-ok:
+    name: ci-ok
+    needs: [lint, tests]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Read the results of the other jobs
+        env:
+          RESULTS: ${{ toJSON(needs) }}
+        run: |
+          jq -r 'to_entries[] | "\(.key): \(.value.result)"' <<< "$RESULTS"
+          jq -e 'all(.[]; .result == "success")' <<< "$RESULTS"
